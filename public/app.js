@@ -468,9 +468,20 @@ function mealBox(c, state){
   return "";
 }
 /* 名單其他欄位的統計（例如交通方式：共同搭車 16、自行前往 4、未填 8）；選項太多的欄位不統計 */
+// 名單有「人數」欄時：加總出席人數，並拆成同仁／來賓（來賓欄寫「來賓 1 位」之類的數字）；有「金額」欄就加總金額
+const numIn = v => { const m = String(v||"").replace(/,/g,"").match(/\d+/); return m ? +m[0] : 0; };
+function headcountTally(list){
+  const ks = xKeys(list); if(!ks.includes("人數")) return "";
+  let total = 0, guest = 0, money = 0;
+  for(const p of list){ const x = p.extra||{}; total += numIn(x["人數"]) || 1; guest += numIn(x["來賓"]); money += numIn(x["金額"]); }
+  const row = (l, n, cls) => `<div class="tally-row${cls?" "+cls:""}"><span>${l}</span><span class="num">${n}</span></div>`;
+  return `<div class="tally"><h4>出席人數</h4>${row("同仁", total-guest)}${row("來賓", guest)}${row("合計", total+" 人", "tally-sum")}<div class="tally-row"><span class="who">共 ${list.length} 筆報名</span><span></span></div></div>`
+    + (ks.includes("金額") ? `<div class="tally"><h4>金額</h4>${row("合計", "NT$ "+money.toLocaleString("zh-TW"), "tally-sum")}</div>` : "");
+}
 function extraTally(list){
-  const ks = xKeys(list); let out = "";
+  const ks = xKeys(list); let out = headcountTally(list);
   for(const k of ks){
+    if(k==="人數" || k==="金額" || (k==="來賓" && ks.includes("人數"))) continue;
     const m = new Map(); let blank = 0;
     for(const p of list){ const v = String((p.extra||{})[k]||"").trim(); if(v) m.set(v,(m.get(v)||0)+1); else blank++; }
     if(!m.size || m.size>8) continue;
