@@ -1,5 +1,5 @@
 /* 公告：課程總覽最上方的橫幅＋進入網站時跳出的視窗
-   內容＝近期課程（自動整理：報名中／即將舉辦）＋其他事項（舉辦人自己加）＋未來三週早會主持／音控 */
+   內容＝近期課程（自動整理：報名中／即將舉辦）＋精采好康（舉辦人自己加，顯示在公告最上面）＋未來三週早會主持／音控 */
 (function(){
   const DAY = 864e5;
   const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -29,10 +29,11 @@
     const myDuty = dw.find(w=>w.now && (meIs(w.host)||meIs(w.sound)));
     const line = x => `<li><span class="nt-d">${esc(md(x.c.date))||"日期待定"}</span><span class="nt-t">${esc(x.c.title)}</span>${x.open?`<button type="button" class="btn sm primary" data-nt="goto" data-id="${esc(x.c.id)}">前往報名</button>`:`<button type="button" class="btn sm" data-nt="goto" data-id="${esc(x.c.id)}">查看</button>`}</li>`;
     return `${myDuty?`<p class="nt-me">⭐ 本週輪到你${meIs(myDuty.host)?"主持":"音控"}早會，辛苦了！</p>`:""}
-      ${rc.length||ex.length?`<h3>近期課程與活動</h3>
+      ${ex.length?`<h3>🎁 精采好康</h3><ul class="nt-list">${ex.map(x=>`<li><span class="nt-d">${esc(md(x.date))}</span><span class="nt-t">${esc(x.title)}${x.desc?`<small>${esc(x.desc)}</small>`:""}</span>${x.url?`<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">開啟 ↗</a>`:""}</li>`).join("")}</ul>`:""}
+      ${rc.length?`<h3>近期課程與活動</h3>
         ${open.length?`<p class="nt-tag on">🟢 報名中</p><ul class="nt-list">${open.map(line).join("")}</ul>`:""}
         ${soon.length?`<p class="nt-tag">🔵 即將舉辦</p><ul class="nt-list">${soon.map(line).join("")}</ul>`:""}
-        ${ex.length?`<p class="nt-tag">➕ 其他事項</p><ul class="nt-list">${ex.map(x=>`<li><span class="nt-d">${esc(md(x.date))}</span><span class="nt-t">${esc(x.title)}${x.desc?`<small>${esc(x.desc)}</small>`:""}</span>${x.url?`<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">開啟 ↗</a>`:""}</li>`).join("")}</ul>`:""}`:""}
+`:""}
       ${dw.length?`<h3>早會主持／音控 <small>（每週一、三、五）</small></h3>
         <table class="nt-duty"><thead><tr><th>週次</th><th>主持</th><th>音控</th></tr></thead><tbody>
         ${dw.map(w=>`<tr class="${w.now?"now":""}${meIs(w.host)||meIs(w.sound)?" me":""}"><td>${w.now?"<b>本週</b> ":""}${esc(mdShort(w.start))}～${esc(mdShort(w.end||w.start))}</td><td>${person(w.host)}</td><td>${person(w.sound)}</td></tr>`).join("")}
@@ -131,7 +132,7 @@
       <p class="who">同事打開網站時會跳出公告（可勾「今天不再提醒」）；課程總覽最上方也有公告橫幅。儲存後，今天勾過不再提醒的同事也會再看到一次。</p>
       <h3>① 近期課程（自動整理，取消勾選就不放進公告）</h3>
       ${courses.length?`<ul class="nt-pick">${courses.map(c=>`<li><label class="check"><input type="checkbox" data-ntd-act="show" data-id="${esc(c.id)}"${n.hidden.includes(c.id)?"":" checked"}> ${esc(md(c.date)||"日期待定")}　${esc(c.title)}　<small>${c.status!=="closed"&&c.signupUrl?"🟢 報名中":"🔵 即將舉辦"}</small></label></li>`).join("")}</ul>`:`<p class="who">目前沒有即將舉辦的課程。</p>`}
-      <h3>② 其他事項</h3>
+      <h3>② 精采好康</h3>
       ${items?`<div class="tbl"><table class="nt-items"><thead><tr><th>日期</th><th>標題</th><th>說明</th><th>連結</th><th></th></tr></thead><tbody>${items}</tbody></table></div>`:""}
       <button type="button" class="btn sm" data-ntd-act="add-item">＋ 新增事項</button>
       <p class="who">日期過了會自動從公告消失；沒填日期的會一直顯示。</p>
