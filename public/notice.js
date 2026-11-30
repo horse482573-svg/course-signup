@@ -1,5 +1,5 @@
 /* 公告：課程總覽最上方的橫幅＋進入網站時跳出的視窗
-   內容＝近期課程（自動整理：報名中／即將舉辦）＋精采好康（舉辦人自己加，顯示在公告最上面）＋未來三週早會主持／音控 */
+   內容＝近期課程（自動整理：報名中／即將舉辦）＋早會與活動（舉辦人自己加，不用報名，併入「即將舉辦」依日期排）＋未來三週早會主持／音控 */
 (function(){
   const DAY = 864e5;
   const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -14,6 +14,9 @@
       .sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999")))
       .map(c=>({c, open: c.status!=="closed" && !!c.signupUrl}));
   }
+  // 早會與活動的類型（舊資料沒有類型：標題有「早會」→精彩早會，其餘→開心活動）
+  const KINDS = { morning:"精彩早會", fun:"開心活動", charity:"公益活動", notice:"公司公告" };
+  const kindOf = x => KINDS[x.kind] ? x.kind : (/早會/.test(x.title||"") ? "morning" : "fun");
   const extraItems = n => ((n||data()).items||[]).filter(x=>!x.date || x.date>=today()).sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999")));
   function dutyWeeks(n){
     const t = today();
@@ -26,13 +29,15 @@
 
   function bodyHTML(n){
     const rc = recentCourses(n), open = rc.filter(x=>x.open), soon = rc.filter(x=>!x.open), ex = extraItems(n), dw = dutyWeeks(n);
+    const exLine = x => `<li><span class="nt-d">${esc(md(x.date))||"日期待定"}</span><span class="nt-t"><span class="nt-kind k-${kindOf(x)}">${KINDS[kindOf(x)]}</span>${esc(x.title)}${x.desc?`<small>${esc(x.desc)}</small>`:""}</span>${x.url?`<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">開啟 ↗</a>`:""}</li>`;
     const myDuty = dw.find(w=>w.now && (meIs(w.host)||meIs(w.sound)));
     const line = x => `<li><span class="nt-d">${esc(md(x.c.date))||"日期待定"}</span><span class="nt-t">${esc(x.c.title)}</span>${x.open?`<button type="button" class="btn sm primary" data-nt="goto" data-id="${esc(x.c.id)}">前往報名</button>`:`<button type="button" class="btn sm" data-nt="goto" data-id="${esc(x.c.id)}">查看</button>`}</li>`;
+    const soonAll = [...soon.map(x=>({d:x.c.date, html:line(x)})), ...ex.map(x=>({d:x.date, html:exLine(x)}))]
+      .sort((a,b)=>String(a.d||"9999").localeCompare(String(b.d||"9999")));
     return `${myDuty?`<p class="nt-me">⭐ 本週輪到你${meIs(myDuty.host)?"主持":"音控"}早會，辛苦了！</p>`:""}
-      ${ex.length?`<h3>🎁 精采好康</h3><ul class="nt-list">${ex.map(x=>`<li><span class="nt-d">${esc(md(x.date))}</span><span class="nt-t">${esc(x.title)}${x.desc?`<small>${esc(x.desc)}</small>`:""}</span>${x.url?`<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">開啟 ↗</a>`:""}</li>`).join("")}</ul>`:""}
-      ${rc.length?`<h3>近期課程與活動</h3>
+      ${rc.length||ex.length?`<h3>近期課程與活動</h3>
         ${open.length?`<p class="nt-tag on">🟢 報名中</p><ul class="nt-list">${open.map(line).join("")}</ul>`:""}
-        ${soon.length?`<p class="nt-tag">🔵 即將舉辦</p><ul class="nt-list">${soon.map(line).join("")}</ul>`:""}
+        ${soonAll.length?`<p class="nt-tag">🔵 即將舉辦</p><ul class="nt-list">${soonAll.map(x=>x.html).join("")}</ul>`:""}
 `:""}
       ${dw.length?`<h3>早會主持／音控 <small>（每週一、三、五）</small></h3>
         <table class="nt-duty"><thead><tr><th>週次</th><th>主持</th><th>音控</th></tr></thead><tbody>
@@ -123,7 +128,8 @@
     const courses = S.courses.filter(c=>!isAward(c) && !(c.date && c.date<t)).sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999")));
     const items = n.items.map((x,i)=>`<tr>
       <td><input type="date" data-ntd="items.${i}.date" value="${esc(x.date)}" aria-label="日期"></td>
-      <td><input type="text" data-ntd="items.${i}.title" value="${esc(x.title)}" maxlength="60" placeholder="標題，例如：年末聚餐聯歡會" aria-label="標題"></td>
+      <td><select data-ntd="items.${i}.kind" aria-label="類型">${Object.entries(KINDS).map(([k,l])=>`<option value="${k}"${kindOf(x)===k?" selected":""}>${l}</option>`).join("")}</select></td>
+      <td><input type="text" data-ntd="items.${i}.title" value="${esc(x.title)}" maxlength="60" placeholder="名稱，例如：MDRT超業～銷售實務分享" aria-label="名稱"></td>
       <td><input type="text" data-ntd="items.${i}.desc" value="${esc(x.desc)}" maxlength="200" placeholder="說明（選填）" aria-label="說明"></td>
       <td><input type="text" data-ntd="items.${i}.url" value="${esc(x.url)}" maxlength="500" placeholder="連結（選填）https://…" aria-label="連結"></td>
       <td><button type="button" class="x" data-ntd-act="del-item" data-i="${i}" aria-label="刪除">✕</button></td></tr>`).join("");
@@ -132,10 +138,10 @@
       <p class="who">同事打開網站時會跳出公告（可勾「今天不再提醒」）；課程總覽最上方也有公告橫幅。儲存後，今天勾過不再提醒的同事也會再看到一次。</p>
       <h3>① 近期課程（自動整理，取消勾選就不放進公告）</h3>
       ${courses.length?`<ul class="nt-pick">${courses.map(c=>`<li><label class="check"><input type="checkbox" data-ntd-act="show" data-id="${esc(c.id)}"${n.hidden.includes(c.id)?"":" checked"}> ${esc(md(c.date)||"日期待定")}　${esc(c.title)}　<small>${c.status!=="closed"&&c.signupUrl?"🟢 報名中":"🔵 即將舉辦"}</small></label></li>`).join("")}</ul>`:`<p class="who">目前沒有即將舉辦的課程。</p>`}
-      <h3>② 精采好康</h3>
-      ${items?`<div class="tbl"><table class="nt-items"><thead><tr><th>日期</th><th>標題</th><th>說明</th><th>連結</th><th></th></tr></thead><tbody>${items}</tbody></table></div>`:""}
-      <button type="button" class="btn sm" data-ntd-act="add-item">＋ 新增事項</button>
-      <p class="who">日期過了會自動從公告消失；沒填日期的會一直顯示。</p>
+      <h3>② 早會與活動 <small>（不用報名；會依日期排進公告的「即將舉辦」）</small></h3>
+      ${items?`<div class="tbl"><table class="nt-items"><thead><tr><th>日期</th><th>類型</th><th>名稱</th><th>說明</th><th>連結</th><th></th></tr></thead><tbody>${items}</tbody></table></div>`:""}
+      <button type="button" class="btn sm" data-ntd-act="add-item">＋ 新增一筆</button>
+      <p class="who">日期過了會自動從公告消失；沒填日期的會排在最後一直顯示。</p>
       <h3>③ 早會主持／音控排班 <small>（公告只顯示本週起 3 週）</small></h3>
       ${duty?`<div class="tbl"><table class="nt-dutyadm"><thead><tr><th>週次</th><th>主持</th><th>音控</th></tr></thead><tbody>${duty}</tbody></table></div>`:`<p class="who">還沒有排班資料。</p>`}
       <details${S.ntImpOpen?" open":""} data-ntd-details><summary>匯入排班表（從 Excel 複製貼上，會取代目前的排班）</summary>
@@ -156,7 +162,7 @@
   document.addEventListener("click", async e=>{
     const b=e.target.closest("button[data-ntd-act]"); if(!b) return;
     const a=b.dataset.ntdAct, n=draft();
-    if(a==="add-item"){ n.items.push({date:"", title:"", desc:"", url:""}); S.ntdDirty=true; redrawAdmin(); }
+    if(a==="add-item"){ n.items.push({date:"", kind:"morning", title:"", desc:"", url:""}); S.ntdDirty=true; redrawAdmin(); }
     else if(a==="del-item"){ n.items.splice(+b.dataset.i,1); S.ntdDirty=true; redrawAdmin(); }
     else if(a==="import"){
       const {out, bad} = parseDuty($("#nt-duty-text")?.value);
@@ -167,7 +173,7 @@
     else if(a==="preview"){ openNotice(n); }
     else if(a==="save"){
       b.disabled=true;
-      try{ await api("admin/notice",{notice:{items:n.items.filter(x=>String(x.title||"").trim()), hidden:n.hidden, duty:n.duty}}); S.ntdDirty=false; S.ntd=null; toast("公告已儲存"); await refresh(); }
+      try{ await api("admin/notice",{notice:{items:n.items.filter(x=>String(x.title||"").trim()).map(x=>({...x, kind:kindOf(x)})), hidden:n.hidden, duty:n.duty}}); S.ntdDirty=false; S.ntd=null; toast("公告已儲存"); await refresh(); }
       catch(err){ toast(errMsg(err)); b.disabled=false; }
     }
   });

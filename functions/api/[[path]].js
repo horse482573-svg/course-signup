@@ -379,7 +379,7 @@ export async function onRequest({ request, env, params }) {
         if (!canAll(who)) return deny();
         const n = body.notice || {};
         const clean = {
-          items: (Array.isArray(n.items) ? n.items : []).slice(0, 30).map(x => ({ date: str(x?.date, 10), title: str(x?.title, 60), desc: str(x?.desc, 200), url: /^https?:\/\//i.test(str(x?.url, 500)) ? str(x?.url, 500) : "" })).filter(x => x.title),
+          items: (Array.isArray(n.items) ? n.items : []).slice(0, 30).map(x => ({ date: str(x?.date, 10), kind: ["morning", "fun", "charity", "notice"].includes(x?.kind) ? x.kind : "", title: str(x?.title, 60), desc: str(x?.desc, 200), url: /^https?:\/\//i.test(str(x?.url, 500)) ? str(x?.url, 500) : "" })).filter(x => x.title),
           hidden: (Array.isArray(n.hidden) ? n.hidden : []).slice(0, 100).map(x => str(x, 40)).filter(Boolean),
           duty: (Array.isArray(n.duty) ? n.duty : []).slice(0, 60).map(x => ({ start: str(x?.start, 10), end: str(x?.end, 10),
             host: { division: str(x?.host?.division, 30), name: str(x?.host?.name, 30) }, sound: { division: str(x?.sound?.division, 30), name: str(x?.sound?.name, 30) } }))

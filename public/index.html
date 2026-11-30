@@ -320,7 +320,13 @@ td.aw{white-space:normal;min-width:11em;line-height:1.45}
 .nt-list{list-style:none;margin:0;padding:0}
 .nt-list li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
 .nt-list .nt-d{flex:none;width:5.8em;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
-.nt-list .nt-t{flex:1;min-width:0;font-size:14.5px}.nt-list .nt-t small{display:block;color:var(--muted);font-size:12.5px}
+.nt-list .nt-t{flex:1;min-width:0;font-size:14.5px}
+.nt-kind{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;vertical-align:1px;white-space:nowrap}
+.nt-kind.k-morning{background:#ffedd5;color:#9a3412}
+.nt-kind.k-fun{background:#fce7f3;color:#9d174d}
+.nt-kind.k-charity{background:#dcfce7;color:#166534}
+.nt-kind.k-notice{background:#e0e7ff;color:#3730a3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .nt-kind{filter:brightness(.9)}}.nt-list .nt-t small{display:block;color:var(--muted);font-size:12.5px}
 .nt-duty{width:100%;border-collapse:collapse;font-size:14px}
 .nt-duty th,.nt-duty td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .nt-duty td small{color:var(--muted);font-size:12px}
