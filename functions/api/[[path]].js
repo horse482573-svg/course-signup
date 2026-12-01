@@ -521,7 +521,8 @@ export async function onRequest({ request, env, params }) {
           db.prepare("INSERT OR REPLACE INTO roster_prev (course_id, entries, imported_at, saved_at) SELECT course_id, entries, imported_at, ? FROM rosters WHERE course_id = ?").bind(now(), id),
           db.prepare("INSERT OR REPLACE INTO rosters (course_id, entries, imported_at) VALUES (?, ?, ?)").bind(id, JSON.stringify(entries), now()),
         ]);
-        await addLog(db, who, id, "匯入名單", `${entries.length} 人${body.mode === "merge" ? "（合併）" : body.mode === "replace" ? "（取代）" : ""}`);
+        if (body.mode === "edit") await addLog(db, who, id, str(body.what, 40) || "修改名單", `共 ${entries.length} 人`);
+        else await addLog(db, who, id, "匯入名單", `${entries.length} 人${body.mode === "merge" ? "（合併）" : body.mode === "replace" ? "（取代）" : ""}`);
         return J({ ok: true, count: entries.length });
       }
       case "admin/roster/delete": {

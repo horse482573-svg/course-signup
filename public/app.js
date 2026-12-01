@@ -117,7 +117,7 @@ function visitsBox(){
   </section>`;
 }
 async function refresh(soft){
-  const typing = soft && document.activeElement && document.activeElement.closest && document.activeElement.closest("#bgbox, #ss, #ntadmin, #stadmin, #fbadmin, .own-log");
+  const typing = soft && (S.rowEdit || (document.activeElement && document.activeElement.closest && document.activeElement.closest("#bgbox, #ss, #ntadmin, #stadmin, #fbadmin, .own-log, .row-edit, #importBox")));
   try{
     const q = S.me ? "?"+new URLSearchParams({n:S.me.name||"", d:S.me.division||"", u:S.me.unit||""}) : "";
     const r = await api("state"+q);
@@ -163,15 +163,15 @@ const officialFor = cid => (S.rosters[cid] && S.rosters[cid].entries) || [];
 const rosterInfo = cid => S.rosters[cid] || null;
 function peopleFor(c){
   const ext = !!c.signupUrl;
-  const off = officialFor(c.id).map(e=>({...entryOf(e), used:false}));
+  const off = officialFor(c.id).map((e,ri)=>({...entryOf(e), used:false, ri}));
   const out = rosterFor(c.id).map(p=>{
     const i = off.findIndex(o=>!o.used && sameP(p,o));
     if(i>=0) off[i].used = true;
-    const m = i>=0 ? {meal:off[i].meal, drink:off[i].drink, note:off[i].title, extra:off[i].extra} : {meal:"", drink:"", note:""};
+    const m = i>=0 ? {meal:off[i].meal, drink:off[i].drink, note:off[i].title, extra:off[i].extra, ri:off[i].ri} : {meal:"", drink:"", note:""};
     if(!ext) return {...p, ...m, confirmed:true, src:"page"};
     return {...p, ...m, confirmed:i>=0, src:i>=0?"both":"self"};
   });
-  for(const o of off) if(!o.used) out.push({...entryOf(o), note:o.title, pkey:null, at:"", confirmed:true, src:ext?"official":"list"});
+  for(const o of off) if(!o.used) out.push({...entryOf(o), note:o.title, pkey:null, at:"", confirmed:true, src:ext?"official":"list", ri:o.ri});
   return out.sort(byDivision);   // 課程名單、簽到表：依事業部筆畫（少→多）
 }
 /* 中文筆畫排序（zh-Hant 的預設排序就是筆畫）；沒填事業部的排最後 */
@@ -703,6 +703,20 @@ document.addEventListener("change", async e=>{
   try{ await api("admin/course/owner",{id:t.dataset.owner, owner:t.value}); toast("已變更負責人"); if(S.logs) delete S.logs[t.dataset.owner]; }catch(err){ toast(errMsg(err)); }
   await refresh();
 });
+/* 名單表格：官方名單的每一列可以直接修改／刪除（自行回報、還沒在官方名單的人不能在這裡改） */
+function rosterTable(c, r){
+  const xs = xKeys(officialFor(c.id).length ? officialFor(c.id) : r), meal = isMeal(c), ed = S.rowEdit && S.rowEdit.cid===c.id ? S.rowEdit : null;
+  const inp = (f, v, w, ph) => `<input type="text" class="re-in" data-re="${f}" value="${esc(v||"")}" style="width:${w}" placeholder="${ph||""}" aria-label="${ph||f}">`;
+  const editRow = (p, n) => `<tr class="row-edit"><td class="t">${n}</td><td>${inp("unit",p.unit,"5em","業務單位")}</td><td>${inp("division",p.division,"7em","事業部")}</td><td>${inp("name",p.name,"7em","姓名")}</td><td>${inp("title",p.title??p.note,"7em","職稱／備註")}</td>${meal?`<td>${inp("meal",p.meal,"8em",mealL(c))}</td><td>${inp("drink",p.drink,"8em",drinkL(c))}</td>`:""}${xs.map(k=>`<td>${inp("x:"+k,(p.extra||{})[k],"6em",k)}</td>`).join("")}<td colspan="2"><div class="re-ops"><button type="button" class="btn sm primary" data-act="row-save" data-id="${esc(c.id)}">✓ 儲存</button><button type="button" class="btn sm link" data-act="row-cancel">取消</button></div></td></tr>`;
+  const rows = r.map((p,i)=> ed && p.ri!=null && ed.ri===p.ri ? editRow({...officialFor(c.id)[p.ri]}, i+1) : `<tr><td class="t">${i+1}</td><td>${esc(p.unit||"—")}</td><td>${esc(p.division||"—")}</td><td>${esc(p.name)}</td><td>${esc(p.note||p.title||"—")}</td>${meal?`<td>${esc(p.meal||"—")}</td><td>${esc(p.drink||"—")}</td>`:""}${xs.map(k=>`<td>${esc((p.extra||{})[k]||"—")}</td>`).join("")}<td><span class="pill ${p.src==="self"?"pending":"mine"}">${SRC_LABEL[p.src]}</span>${fmtTime(p.at)?`<div class="who" style="font-size:12px">${fmtTime(p.at)}</div>`:""}</td><td class="re-ops">${p.ri!=null&&!ed?`<button type="button" class="btn sm link" data-act="row-edit" data-id="${esc(c.id)}" data-ri="${p.ri}" aria-label="修改 ${esc(p.name)}">✏️</button><button type="button" class="btn sm link" data-act="row-del" data-id="${esc(c.id)}" data-ri="${p.ri}" aria-label="刪除 ${esc(p.name)}">🗑</button>`:""}</td></tr>`).join("");
+  const addRow = ed && ed.ri===-1 ? editRow({unit:"高雄"}, r.length+1) : "";
+  return `<div class="tbl"><table class="roster-adm"><thead><tr><th>#</th><th>業務單位</th><th>事業部</th><th>姓名</th><th>職稱／備註</th>${meal?`<th>${esc(mealL(c))}</th><th>${esc(drinkL(c))}</th>`:""}${xs.map(k=>`<th>${esc(k)}</th>`).join("")}<th>狀態</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`;
+}
+async function saveRoster(c, entries, what){
+  const clean = entries.map(({mk,me,used,ri,...e})=>e);
+  await api("admin/roster", {courseId:c.id, entries:clean, mode:"edit", what});
+  S.rowEdit = null; await loadPrev(); await refresh();
+}
 function courseAdminRow(c){
     const r = peopleFor(c), cap=Number(c.capacity)||0, ext=!!c.signupUrl, info=rosterInfo(c.id);
     const nPend = r.filter(p=>!p.confirmed).length;
@@ -717,9 +731,8 @@ function courseAdminRow(c){
       ${ext?`<div class="ext" style="margin-bottom:4px">外部報名：<a href="${esc(c.signupUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.signupUrl)}</a></div>
         <div class="hint" style="margin-bottom:12px">${info?`官方名單 ${officialFor(c.id).length} 人，${fmtTime(info.importedAt)} 匯入`:"尚未匯入官方名單"}${nPend?` · <b style="color:var(--warn)">${nPend} 人自行回報、尚未在官方名單中找到</b>`:""}</div>`
         :`<div class="hint" style="margin-bottom:12px">本站報名暫停中 · ${info?`官方名單 ${officialFor(c.id).length} 人，${fmtTime(info.importedAt)} 匯入`:"尚未匯入官方名單"}</div>`}
-      ${r.length?`<div class="tbl"><table><thead><tr><th>#</th><th>業務單位</th><th>事業部</th><th>姓名</th><th>職稱／備註</th>${isMeal(c)?`<th>${esc(mealL(c))}</th><th>${esc(drinkL(c))}</th>`:""}${xKeys(r).map(k=>`<th>${esc(k)}</th>`).join("")}<th>狀態</th><th>回報時間</th></tr></thead><tbody>
-        ${r.map((p,i)=>`<tr><td class="t">${i+1}</td><td>${esc(p.unit||"—")}</td><td>${esc(p.division||"—")}</td><td>${esc(p.name)}</td><td>${esc(p.note||p.title||"—")}</td>${isMeal(c)?`<td>${esc(p.meal||"—")}</td><td>${esc(p.drink||"—")}</td>`:""}${xKeys(r).map(k=>`<td>${esc((p.extra||{})[k]||"—")}</td>`).join("")}<td><span class="pill ${p.src==="self"?"pending":"mine"}">${SRC_LABEL[p.src]}</span></td><td class="t">${fmtTime(p.at)||"—"}</td></tr>`).join("")}
-      </tbody></table></div>`:`<p class="who" style="margin:0">尚無人報名</p>`}
+      ${r.length||S.rowEdit?.cid===c.id?rosterTable(c, r):`<p class="who" style="margin:0">尚無人報名</p>`}
+      <div class="actions" style="margin:6px 0 0"><button type="button" class="btn sm" data-act="row-add" data-id="${esc(c.id)}"${S.rowEdit?.cid===c.id?" disabled":""}>＋ 手動新增一筆</button></div>
       ${isMeal(c)?tallyHTML(officialFor(c.id), {meal:mealL(c), drink:drinkL(c)}):""}
       ${extraTally(officialFor(c.id))}
       ${S.importing===c.id?importBox(c):""}
@@ -835,6 +848,33 @@ async function uploadImg(kind, file){
 }
 
 /* 官方名單匯入（文字 / CSV） */
+/* 匯入「加入目前的名單」時，找出名字像同一人的（例如「嫚娸」↔「徐嫚娸」、同事業部） */
+function nameRelated(a, b){
+  a = normName(a); b = normName(b);
+  if(!a || !b || a===b) return false;
+  const s = a.length<=b.length ? a : b, l = a.length<=b.length ? b : a;
+  return s.length>=2 && l.includes(s);
+}
+function dupCands(c, rows){
+  if(!rosterInfo(c.id) || S.impMode!=="merge" || !rows) return [];
+  const base = officialFor(c.id), out = [];
+  rows.forEach((n,i)=>{
+    if(base.some(o=>normName(o.name)===normName(n.name))) return;
+    const o = base.find(o=>(!o.division || !n.division || normUnit(o.division)===normUnit(n.division)) && nameRelated(o.name, n.name));
+    if(o) out.push({i, n, o});
+  });
+  return out;
+}
+function dupBox(c, rows){
+  const d = dupCands(c, rows); if(!d.length) return "";
+  S.impSame = S.impSame || {};
+  const who = p => `${p.division?esc(p.division)+" ":""}<b>${esc(p.name)}</b>`;
+  return `<div class="imp-dup" role="alert"><b>⚠️ 發現 ${d.length} 筆可能和現有名單重複：</b><ul>
+    ${d.map(x=>{ const same = S.impSame[x.i]!==false; return `<li><span>新：${who(x.n)}　↔　現有：${who(x.o)}</span>
+      <label><input type="radio" name="dup-${x.i}" data-dup="${x.i}" value="same"${same?" checked":""}> 當成同一人（更新「${esc(x.o.name)}」）</label>
+      <label><input type="radio" name="dup-${x.i}" data-dup="${x.i}" value="new"${same?"":" checked"}> 另外新增</label></li>`; }).join("")}
+  </ul></div>`;
+}
 function importBox(c){
   const rows = S.impRows;
   let preview = "";
@@ -852,6 +892,7 @@ function importBox(c){
       ${isMeal(c)?tallyHTML(rows, impLabels(c)):""}`;
     preview += `
       <p class="hint">請檢查結果，有誤的列可以按 × 刪除，或按「重新貼上」修改來源文字。</p>
+      ${dupBox(c, rows)}
       ${rosterInfo(c.id)?`<div class="seg"><label><input type="radio" name="impMode" value="replace" ${S.impMode==="replace"?"checked":""}> 取代目前的${isAward(c)?"達成":"官方"}名單</label><label><input type="radio" name="impMode" value="merge" ${S.impMode==="merge"?"checked":""}> 加入目前的${isAward(c)?"達成":"官方"}名單（同名的人會更新資料，不重複新增）</label></div>`:""}
       <div class="actions"><button class="btn primary" data-act="imp-save" data-id="${esc(c.id)}" ${S.impBusy||!rows.length?"disabled":""}>${isAward(c)?"儲存名單":"儲存並核對"}</button><button class="btn link" data-act="imp-reset">重新貼上</button><button class="btn link" data-act="imp-close">取消</button><p class="err" id="imp-warn" role="alert" style="flex-basis:100%;margin:6px 0 0"></p>
       ${rosterInfo(c.id)?`<button class="btn link" data-act="imp-clear" data-id="${esc(c.id)}" style="color:var(--danger)">清除目前的${isAward(c)?"達成":"官方"}名單</button>`:""}</div>`;
@@ -1017,7 +1058,7 @@ function csv(courses){
   const a=document.createElement("a"); a.href=url; a.download=(courses.length===1?courses[0].title:"全部課程")+"-報名名單.csv";
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function closeImport(){ S.importing=null; S.impRows=null; S.impText=""; S.impMode="replace"; S.impLabels=null; }
+function closeImport(){ S.importing=null; S.impRows=null; S.impText=""; S.impMode="replace"; S.impLabels=null; S.impSame=null; }
 const impLabels = c => ({meal:(S.impLabels&&S.impLabels.meal)||mealL(c), drink:(S.impLabels&&S.impLabels.drink)||drinkL(c)});
 function adminLogout(){ S.adminKey=""; ss.del("cs-admin"); S.isOwner=false; setWho({}); S.visits=null; S.budgets={}; S.prev={}; S.editing=null; closeImport(); if(S.tab==="admin") S.tab="shelf"; render(); refresh(true); }
 
@@ -1086,7 +1127,7 @@ document.addEventListener("click", async ev=>{
     if(!S.impRows.length){ S.impRows=null; $("#imp-err").textContent="沒有找到任何姓名"; return; }
     render();
   }
-  else if(act==="imp-del"){ S.impRows.splice(Number(b.dataset.i),1); render(); }
+  else if(act==="imp-del"){ S.impRows.splice(Number(b.dataset.i),1); S.impSame=null; render(); }
   else if(act==="imp-reset"){ S.impRows=null; render(); }
   else if(act==="imp-save"){
     const c=S.courses.find(x=>x.id===id); if(!c || S.impBusy) return;
@@ -1106,8 +1147,10 @@ document.addEventListener("click", async ev=>{
     if(S.impMode==="merge" && rosterInfo(id)){
       // 補充匯入：同名的人更新原本那一列（補上新欄位），不重複新增
       const base = officialFor(id).map(o=>({...entryOf(o), title:o.title||""}));
-      for(const n of entries){
-        const o = base.find(b=>normName(b.name)===normName(n.name));
+      const cand = Object.fromEntries(dupCands(c, entries).map(x=>[x.i, x.o]));
+      for(const [k, n] of entries.entries()){
+        let o = base.find(b=>normName(b.name)===normName(n.name));
+        if(!o && cand[k] && (S.impSame||{})[k]!==false) o = base.find(b=>normName(b.name)===normName(cand[k].name));   // 使用者確認是同一人：更新那一筆，保留原本的全名
         if(!o){ base.push(n); continue; }
         for(const f of ["title","meal","drink","award"]) if(n[f]) o[f]=n[f];
         if(Number.isFinite(n.days)) o.days=n.days;
@@ -1129,12 +1172,37 @@ document.addEventListener("click", async ev=>{
     }catch(e){ toast(errMsg(e)); }
     S.impBusy=false; await loadPrev(); await refresh();
   }
+  else if(act==="row-edit"){ S.rowEdit = {cid:id, ri:+b.dataset.ri}; render(true); setTimeout(()=>$(".row-edit [data-re=name]")?.focus(),0); }
+  else if(act==="row-add"){ S.rowEdit = {cid:id, ri:-1}; render(true); setTimeout(()=>$(".row-edit [data-re=division]")?.focus(),0); }
+  else if(act==="row-cancel"){ S.rowEdit = null; render(true); }
+  else if(act==="row-save"){
+    const c=S.courses.find(x=>x.id===id), ed=S.rowEdit; if(!c || !ed) return;
+    const tr = b.closest("tr"), v = f => (tr.querySelector(`[data-re="${CSS.escape(f)}"]`)?.value||"").trim();
+    const list = officialFor(id).map(e=>({...e}));
+    const base = ed.ri>=0 ? {...list[ed.ri]} : {unit:"", division:"", name:"", title:"", meal:"", drink:"", award:""};
+    const p = {...base, unit:v("unit"), division:v("division"), name:v("name"), title:v("title")};
+    if(isMeal(c)){ p.meal=v("meal"); p.drink=v("drink"); }
+    const ex = {...(base.extra||{})}; tr.querySelectorAll("[data-re^='x:']").forEach(i=>{ const k=i.dataset.re.slice(2); if(i.value.trim()) ex[k]=i.value.trim(); else delete ex[k]; });
+    if(Object.keys(ex).length) p.extra = ex; else delete p.extra;
+    if(!p.name){ toast("請填姓名"); return; }
+    if(ed.ri>=0) list[ed.ri] = p; else list.push(p);
+    b.disabled = true;
+    try{ await saveRoster(c, list, ed.ri>=0 ? `修改：${p.name}` : `新增：${p.name}`); toast(ed.ri>=0?"已修改":"已新增"); }catch(e){ toast(errMsg(e)); b.disabled=false; }
+  }
+  else if(act==="row-del"){
+    const c=S.courses.find(x=>x.id===id); if(!c) return;
+    const list = officialFor(id).map(e=>({...e})), ri=+b.dataset.ri, p=list[ri]; if(!p) return;
+    if(!confirm(`確定從名單刪除「${p.division?p.division+" ":""}${p.name}」？\n（刪錯可以按「復原上一版」救回）`)) return;
+    list.splice(ri,1);
+    try{ await saveRoster(c, list, `刪除：${p.name}`); toast(`已刪除 ${p.name}`); }catch(e){ toast(errMsg(e)); }
+  }
   else if(act==="imp-clear"){ try{ await api("admin/roster/delete",{courseId:id}); toast("已清除官方名單"); closeImport(); }catch(e){ toast(errMsg(e)); } await loadPrev(); await refresh(); }
 });
 document.addEventListener("change", ev=>{
   const inp = ev.target.closest("input[type=file][data-kind]");
   if(inp){ uploadImg(inp.dataset.kind, inp.files && inp.files[0]); inp.value=""; return; }
-  if(ev.target.name==="impMode"){ S.impMode=ev.target.value; return; }
+  if(ev.target.name==="impMode"){ S.impMode=ev.target.value; render(true); return; }
+  if(ev.target.dataset && ev.target.dataset.dup!=null){ S.impSame = S.impSame||{}; S.impSame[+ev.target.dataset.dup] = ev.target.value==="same"; return; }
   if(ev.target.dataset && ev.target.dataset.act==="toggle-past"){ S.showPast = ev.target.checked; ls.set("cs-showpast", S.showPast?"1":"0"); render(true); return; }
   if(ev.target.id==="imp-file"){
     const f=ev.target.files && ev.target.files[0]; if(!f) return;
@@ -1145,6 +1213,7 @@ document.addEventListener("change", ev=>{
   }
 });
 document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && !$("#lightbox").hidden) $("#lightbox").hidden=true; });
+document.addEventListener("keydown", ev=>{ const tr=ev.target.closest && ev.target.closest("tr.row-edit"); if(!tr) return; if(ev.key==="Enter"){ ev.preventDefault(); tr.querySelector("[data-act=row-save]")?.click(); } else if(ev.key==="Escape"){ S.rowEdit=null; render(true); } });
 document.addEventListener("keydown", ev=>{ const h=ev.target.closest && ev.target.closest("h2.fold-h"); if(h && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); h.click(); } });
 document.addEventListener("submit", async ev=>{
   ev.preventDefault();
