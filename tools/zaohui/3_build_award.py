@@ -32,7 +32,7 @@ done_months=[m for m,xs in months.items() if xs[-1].month==m and (dt.date(2026,m
 # 每月結算：週獎勵算在「該週週一」的月份；已過的月份標「已頒」，獎品字樣放在「：」後面，簽收表只算本月
 CUR=last.month
 def month_award(n,m):
-    ws=[w for w in weeks if w[0].month==m]
+    ws=[w for w in weeks if w[1].month==m]   # 週獎勵算在「週三」的月份（跨月週多數天在哪個月就算哪個月）
     full=[w for w in ws if all(att(n,x) for x in w)]
     wed=sum(1 for w in ws if real(n,w[1]))
     coffee=len(full)+wed
@@ -47,7 +47,7 @@ for n in A["names"]:
     if n in EXCLUDE: continue
     coffee,head,parts=month_award(n,CUR)
     past=[]
-    for m in sorted({w[0].month for w in weeks}|set(done_months)):
+    for m in sorted({w[1].month for w in weeks}|set(done_months)):
         if m==CUR: continue
         _,h,_p=month_award(n,m)
         if h: past.append(f"{m} 月已頒 "+"、".join(x.replace(" ","") for x in h))
