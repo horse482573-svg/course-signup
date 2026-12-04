@@ -53,7 +53,7 @@ function cleanCourse(c) {
   // 簽到表要產出哪些文件：sign 簽到表、stats 統計表、names 統計表附名單、skip 不統計的欄位
   if (c?.sheetDocs && typeof c.sheetDocs === "object") {
     const d = c.sheetDocs;
-    o.sheetDocs = { sign: d.sign !== false, stats: d.stats === true, names: d.names !== false,
+    o.sheetDocs = { sign: d.sign !== false, stats: d.stats === true, names: d.names !== false, title: str(d.title, 80),
       skip: (Array.isArray(d.skip) ? d.skip : []).slice(0, 30).map(x => str(x, 40)).filter(Boolean),
       prizes: Object.fromEntries(Object.entries(d.prizes && typeof d.prizes === "object" ? d.prizes : {}).slice(0, 10).map(([k, v]) => [str(k, 30), v === true]).filter(([k]) => k)) };
   } // true＝簽到表不印簽到欄（只當名單用） // 簽到表最後一欄的名稱（預設：課程「簽到」、獎勵「簽收」）

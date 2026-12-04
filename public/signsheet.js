@@ -61,6 +61,7 @@
 .st-t tr.st-sum td{background:#c9daf8!important;font-weight:700}
 .st-none{color:#666;font-size:11pt}
 .ss-docs{display:flex;gap:10px;align-items:center;font-size:13.5px}
+.ss-title{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}.ss-title input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;width:min(460px,70vw);background:var(--surface);color:var(--ink)}
 .ss-statset{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13.5px}
 @page{size:A4 portrait;margin:10mm}
 @media print{
@@ -146,7 +147,7 @@
       };
       k += chunk.length;
       html += `<section class="ss-page">
-        <div class="ss-head"><h1>${esc([dShort, c.title, kind].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
+        <div class="ss-head"><h1 data-suf="${esc(kind||"")}">${esc([headTitle(c, dShort), kind].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
         <div class="ss-cols${single?" one":""}">${col(0)}${single?"":(slots>perCol?col(1):"<div></div>")}</div>
         <div class="ss-foot"><span>共 ${n} 人${SS.unitOnly && c.listOnly && c.listUnit ? `（${esc(c.listUnit)}業務中心）` : ""}</span><span>第 ${p+1} / ${pages} 頁</span></div>
       </section>`;
@@ -175,6 +176,10 @@
   }
 
   /* ---------- 統計表 ---------- */
+  // 表單標題：預設＝日期＋課程名稱（獎勵只有名稱）；可在預覽上方手動改，各張表後面的「簽到表／簽收表／統計表」自動接上
+  const autoTitle = (c, dShort) => [dShort, c.title].filter(Boolean).join(" ");
+  const headTitle = (c, dShort) => String(docsOf(c).title||"").trim() || autoTitle(c, dShort);
+  const dateShort = c => (!isAward(c) && c.date) ? (d=>`${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`)(new Date(c.date+"T00:00:00")) : "";
   const docsOf = c => SS.docs || (SS.docs = {...{sign:true, stats:false, names:true, skip:[], prizes:{}}, ...(c.sheetDocs||{})});
   function statFields(c, rows){
     const out = [];
@@ -209,7 +214,7 @@
       ${f.blank.length?`<tr class="st-blank"><td class="st-k">（未填）</td><td class="st-n">${f.blank.length}</td>${d.names?`<td class="st-w">${f.blank.map(who).join("、")}</td>`:""}</tr>`:""}
       <tr class="st-sum"><td class="st-k">合計</td><td class="st-n">${rows.length}</td>${d.names?"<td></td>":""}</tr></tbody></table></section>`;
     return { html: `<section class="st-doc">
-      <div class="ss-head st-head"><h1>${esc([dShort, c.title, "統計表"].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
+      <div class="ss-head st-head"><h1 data-suf="統計表">${esc([headTitle(c, dShort), "統計表"].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
       ${fs.length ? fs.map(tbl).join("") : `<p class="st-none">這份名單沒有可以統計的欄位（例如午餐、飲料、交通方式）。</p>`}
       <div class="ss-foot"><span>共 ${rows.length} 人</span><span></span></div></section>`, all: statFields(c, rows) };
   }
@@ -258,6 +263,7 @@
         <b>${!signOn(c)?"名單":isAward(c)?"領獎簽收表":"簽到表"}預覽 · ${n} 人${d.sign?` · ${pages} 頁${single?" · 單欄":""}`:""}</b>
         <span class="ss-docs">產出內容：<label><input type="checkbox" data-ss-doc="sign"${d.sign?" checked":""}> ${!signOn(c)?"名單":isAward(c)?(prizes.length>1?"簽收表（合併）":"簽收表"):"簽到表"}</label>${prizes.length>1?prizes.map(nm=>`<label><input type="checkbox" data-ss-prize="${esc(nm)}"${(d.prizes||{})[nm]?" checked":""}> ${esc(prizeLabel(nm))}簽收表</label>`).join(""):""}<label><input type="checkbox" data-ss-doc="stats"${d.stats?" checked":""}> 統計表</label></span>
         ${isAward(c)?`<label>排序 <select data-ss="sort"><option value="list"${SS.sort==="list"?" selected":""}>依排名</option><option value="div"${SS.sort==="div"?" selected":""}>依事業部筆畫</option></select></label>`:`<span class="who">依事業部筆畫排序</span>`}
+        <label class="ss-title">標題 <input type="text" data-ss-title maxlength="80" value="${esc(d.title||"")}" placeholder="${esc(autoTitle(c, dateShort(c)))}" aria-label="表單標題（空白＝自動）"></label>${d.title?`<button type="button" class="btn sm link" data-ss-title-reset>恢復自動標題</button>`:""}
         <label><input type="checkbox" data-ss="blanks"${SS.blanks?" checked":""}> 補空白列（現場加簽）</label>
         ${isAward(c) && officialFor(c.id).some(p=>!String(p.award||"").trim())?`<label><input type="checkbox" data-ss="wonOnly"${SS.wonOnly?" checked":""}> 只列有領獎的人</label>`:""}
         ${hasUnit?`<label><input type="checkbox" data-ss="unitOnly"${SS.unitOnly?" checked":""}> 只列${esc(c.listUnit)}業務中心</label>`:""}
@@ -293,6 +299,13 @@
 
   box.addEventListener("input", e=>{
     const t = e.target;
+    if(t.dataset.ssTitle!=null){   // 打字時直接更新每張表的標題，不重畫（游標不會跳）
+      const c = S.courses.find(x=>x.id===SS.id); if(!c) return;
+      docsOf(c).title = t.value.slice(0,80);
+      const head = headTitle(c, dateShort(c));
+      box.querySelectorAll(".ss-head h1[data-suf]").forEach(h=>{ h.textContent = [head, h.dataset.suf].filter(Boolean).join(" "); });
+      return;
+    }
     if(t.dataset.col==="signlabel"){ SS.signLabel = t.value.trim(); SS.dirty = true; }
     else if(t.dataset.col==="label"){ SS.cols[+t.dataset.i].label = t.value.trim() || SS.cols[+t.dataset.i].label; SS.dirty = true; }
     else return;
@@ -304,6 +317,7 @@
   }
   box.addEventListener("change", e=>{
     const t = e.target;
+    if(t.dataset.ssTitle!=null){ draw(); saveDocs(); return; }
     if(t.dataset.ssDoc){ const c=S.courses.find(x=>x.id===SS.id); const d=docsOf(c); d[t.dataset.ssDoc]=t.checked; draw(); saveDocs(); return; }
     if(t.dataset.ssPrize){ const c=S.courses.find(x=>x.id===SS.id); const d=docsOf(c); d.prizes = {...(d.prizes||{}), [t.dataset.ssPrize]: t.checked}; draw(); saveDocs(); return; }
     if(t.dataset.ssStat){ const c=S.courses.find(x=>x.id===SS.id); const d=docsOf(c); const k=t.dataset.ssStat; d.skip = t.checked ? d.skip.filter(x=>x!==k) : [...d.skip, k]; draw(); saveDocs(); return; }
@@ -314,6 +328,7 @@
     draw();
   });
   box.addEventListener("click", e=>{
+    if(e.target.closest("[data-ss-title-reset]")){ const c=S.courses.find(x=>x.id===SS.id); if(c){ docsOf(c).title = ""; draw(); saveDocs(); } return; }
     const cb = e.target.closest("button[data-col]");
     if(cb){
       const i = +cb.dataset.i, a = cb.dataset.col, L = SS.cols;
