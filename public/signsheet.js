@@ -15,6 +15,13 @@
 .ss-bar select{font:inherit;font-size:13.5px;padding:4px 6px}
 .ss-hint{flex-basis:100%;font-size:12.5px;color:var(--muted,#666)}
 .ss-pages{padding:18px 0 40px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.ss-page.long{height:auto!important;padding-bottom:4mm}
+.ss-png{position:relative;display:inline-block}
+.ss-png-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:5;background:var(--surface,#fff);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:6px;min-width:250px}
+.ss-png-menu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;color:inherit}
+.ss-png-menu button:hover{background:var(--accent-soft,#eef)}
+.ss-png-menu small{display:block;color:var(--muted,#666);font-size:12px}
+.ss-render{position:fixed;left:-10000px;top:0;width:190mm;background:#fff}
 .ss-page{width:190mm;height:277mm;background:#fff;color:#000;box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;flex-direction:column;padding:0;box-sizing:border-box;padding:0 .6mm;overflow:hidden;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 .ss-head{border:.35mm solid #222;border-bottom:0;padding:3.2mm 3mm 2.6mm;text-align:center}
 .ss-head h1{font-size:16pt;line-height:1.3;margin:0;font-weight:700;color:#000;letter-spacing:.02em}
@@ -109,23 +116,24 @@
     const cols = o.cols || (SS.cols || colsOf(c)).filter(x=>x.sign);
     // 欄寬：序號 8mm、簽名至少 24mm；放不下就改單欄
     const widths = cols.map(x=>widthOf(x, rows));
-    const sg = signOn(c) ? 22 : 0;
+    const sg = (signOn(c) && !o.long) ? 22 : 0;     // 長圖：不印簽到欄
     const need = 8 + widths.reduce((a,b)=>a+b,0) + sg;
-    const single = need > 93;
+    const single = o.long || need > 93;
     const avail = single ? 189 : 93;
     // 放不下就等比縮；單欄時空間多，資料欄適度放寬（簽名欄至少 50mm）
-    const scale = need > avail ? (avail - 8 - sg) / (need - 8 - sg) : single && sg ? Math.max(1, Math.min(1.6, (avail - 8 - 50) / (need - 8 - sg))) : 1;
+    const scale = o.long ? (avail - 8) / Math.max(1, need - 8)     // 長圖：各欄等比放寬到整頁寬，名字不會被截掉
+      : need > avail ? (avail - 8 - sg) / (need - 8 - sg) : single && sg ? Math.max(1, Math.min(1.6, (avail - 8 - 50) / (need - 8 - sg))) : 1;
     const per = single ? 20 : PER_PAGE;
-    const pages = Math.max(1, Math.ceil(n / per));
-    const perPage = Math.max(1, Math.ceil(n / pages));
-    const perCol = single ? Math.max(10, perPage) : Math.max(10, Math.ceil(perPage / 2));
-    // 表格區高度約 240mm（扣掉標題、頁尾、表頭）
-    const rowH = Math.max(9, Math.min(20, Math.floor((236 / perCol) * 10) / 10));
+    const pages = o.long ? 1 : Math.max(1, Math.ceil(n / per));
+    const perPage = o.long ? Math.max(1, n) : Math.max(1, Math.ceil(n / pages));
+    const perCol = o.long ? Math.max(1, n) : single ? Math.max(10, perPage) : Math.max(10, Math.ceil(perPage / 2));
+    // 表格區高度約 240mm（扣掉標題、頁尾、表頭）；長圖固定列高，一路往下接
+    const rowH = o.long ? 10 : Math.max(9, Math.min(20, Math.floor((236 / perCol) * 10) / 10));
     const kind = o.kind || (!signOn(c) ? "名單" : isAward(c) ? "領獎簽收表" : "簽到表");
     const dShort = (!isAward(c) && c.date) ? (d=>`${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`)(new Date(c.date+"T00:00:00")) : "";
     const sub = o.sub != null ? o.sub : [isAward(c) ? "" : c.time, isAward(c) ? "" : c.location].filter(Boolean).join("　");
     // 不印簽到欄時，最後一個資料欄自動撐滿剩下的寬度
-    const colgroup = `<col style="width:8mm">${widths.map((w,i)=>!sg && i===widths.length-1 ? "<col>" : `<col style="width:${(w*scale).toFixed(1)}mm">`).join("")}${sg?"<col>":""}`;
+    const colgroup = `<col style="width:8mm">${widths.map((w,i)=>!sg && !o.long && i===widths.length-1 ? "<col>" : `<col style="width:${(w*scale).toFixed(1)}mm">`).join("")}${sg?"<col>":""}`;
     const sgTh = sg ? `<th>${esc(signLab(c))}</th>` : "", sgTd = sg ? "<td></td>" : "";
     const head = `<tr><th></th>${cols.map(x=>`<th>${esc(x.label)}</th>`).join("")}${sgTh}</tr>`;
     const cls = k => k==="division" ? "d" : k==="name" ? "nm" : k==="_q" ? "q" : "x";
@@ -135,7 +143,7 @@
     let html = "", k = 0;
     for(let p=0; p<pages; p++){
       const chunk = rows.slice(p*perPage, (p+1)*perPage);
-      const slots = SS.blanks ? perCol*2 : Math.max(chunk.length, 1);
+      const slots = o.long ? Math.max(chunk.length, 1) : SS.blanks ? perCol*2 : Math.max(chunk.length, 1);
       const col = side => {
         let out = "";
         for(let j=0; j<perCol; j++){
@@ -146,10 +154,10 @@
         return `<table class="ss-tbl"><colgroup>${colgroup}</colgroup><thead>${head}</thead><tbody>${out}</tbody></table>`;
       };
       k += chunk.length;
-      html += `<section class="ss-page">
+      html += `<section class="ss-page${o.long?" long":""}">
         <div class="ss-head"><h1 data-suf="${esc(kind||"")}">${esc([headTitle(c, dShort), kind].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
         <div class="ss-cols${single?" one":""}">${col(0)}${single?"":(slots>perCol?col(1):"<div></div>")}</div>
-        <div class="ss-foot"><span>共 ${n} 人${SS.unitOnly && c.listOnly && c.listUnit ? `（${esc(c.listUnit)}業務中心）` : ""}</span><span>第 ${p+1} / ${pages} 頁</span></div>
+        <div class="ss-foot"><span>共 ${n} 人${SS.unitOnly && c.listOnly && c.listUnit ? `（${esc(c.listUnit)}業務中心）` : ""}</span><span>${o.long?"":`第 ${p+1} / ${pages} 頁`}</span></div>
       </section>`;
     }
     return {html, n, pages, single};
@@ -167,12 +175,12 @@
     return out.sort((a,b)=>(/星巴克/.test(b)?1:0)-(/星巴克/.test(a)?1:0));   // 星巴克排前面
   }
   const prizeLabel = nm => /星巴克/.test(nm) ? "星巴克咖啡券" : nm==="咖啡券" ? "一般咖啡券" : nm;
-  function buildPrize(c, nm){
+  function buildPrize(c, nm, xo){
     let rows = rowsFor(c).map(p=>{ const x = prizeParts(p.award).find(y=>y.name===nm); return x ? {...p, _q:x.qty, _u:x.unit} : null; }).filter(Boolean);
     if(SS.sort!=="div") rows.sort((a,b)=>b._q-a._q);
     const total = rows.reduce((s,p)=>s+p._q,0), unit = (rows[0]||{})._u || "張";
     return build(c, { rows, kind: prizeLabel(nm)+" 簽收表", sub: `共 ${rows.length} 人・${total} ${unit}`,
-      cols: [{k:"division",label:"事業部"},{k:"name",label:"姓名"},{k:"_q",label:unit+"數"}] });
+      cols: [{k:"division",label:"事業部"},{k:"name",label:"姓名"},{k:"_q",label:unit+"數"}], ...(xo||{}) });
   }
 
   /* ---------- 統計表 ---------- */
@@ -247,6 +255,63 @@
     </div>`;
   }
 
+  /* ---------- 下載圖片（PNG）：每頁一張（含簽到欄）或整份長圖（不含簽到欄）---------- */
+  let h2cP = null;
+  const loadH2C = () => window.html2canvas ? Promise.resolve(window.html2canvas) : (h2cP || (h2cP = new Promise((ok, no)=>{
+    const sc = document.createElement("script"); sc.src = "/vendor/html2canvas.min.js";
+    sc.onload = () => ok(window.html2canvas); sc.onerror = () => { h2cP = null; no(new Error("load")); };
+    document.head.appendChild(sc);
+  })));
+  const safeName = t => String(t||"").replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g," ").trim().slice(0,60);
+  async function exportPng(mode){
+    const c = S.courses.find(x=>x.id===SS.id); if(!c || SS.pngBusy) return;
+    const d = docsOf(c), prizes = isAward(c) ? prizesOf(c) : [], prizeOn = prizes.length>1 ? prizes.filter(nm=>(d.prizes||{})[nm]) : [];
+    SS.pngBusy = true; draw();
+    const holder = document.createElement("div"); holder.className = "ss-render"; box.appendChild(holder);
+    try{
+      const h2c = await loadH2C();
+      try{ await document.fonts.ready; }catch(_){}
+      const names = [];
+      if(d.sign) names.push(!signOn(c) ? "名單" : isAward(c) ? "領獎簽收表" : "簽到表");
+      prizeOn.forEach(nm=>names.push(prizeLabel(nm)+"簽收表"));
+      if(d.stats) names.push("統計表");
+      const base = safeName(headTitle(c, dateShort(c))) + "_" + names.join("＋");
+      let targets;
+      if(mode==="long"){
+        holder.innerHTML = (d.sign ? build(c, {long:true}).html : "") + prizeOn.map(nm=>buildPrize(c, nm, {long:true}).html).join("") + (d.stats ? buildStats(c).html : "");
+        holder.style.display = "flex"; holder.style.flexDirection = "column"; holder.style.gap = "6mm"; holder.style.padding = "4mm 0";
+        targets = [{el: holder, name: base + ".png"}];
+      } else {
+        holder.innerHTML = [...box.querySelectorAll(".ss-pages .ss-page")].map(p=>p.outerHTML).join("");
+        const pages = [...holder.querySelectorAll(".ss-page")];
+        targets = pages.map((el,i)=>({el, name: base + (pages.length>1 ? `_第${i+1}頁` : "") + ".png"}));
+      }
+      await new Promise(r=>setTimeout(r, 60));
+      const files = [];
+      for(const t of targets){
+        const w = t.el.offsetWidth, h = t.el.offsetHeight;
+        const scale = Math.max(1, Math.min(2, Math.sqrt(15e6 / Math.max(1, w*h))));   // 手機（尤其 iPhone）圖太大會失敗，自動降解析度
+        const cv = await h2c(t.el, {scale, backgroundColor:"#ffffff", useCORS:true, logging:false});
+        const blob = await new Promise(r=>cv.toBlob(r, "image/png"));
+        if(!blob) throw new Error("toBlob");
+        files.push(new File([blob], t.name, {type:"image/png"}));
+      }
+      const touch = matchMedia("(pointer: coarse)").matches;
+      if(touch && navigator.canShare && navigator.canShare({files})){
+        try{ await navigator.share({files, title: base}); }catch(err){ if(err && err.name!=="AbortError") throw err; }
+      } else {
+        for(const f of files){
+          const url = URL.createObjectURL(f), a = document.createElement("a");
+          a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(()=>URL.revokeObjectURL(url), 4000);
+          await new Promise(r=>setTimeout(r, 350));
+        }
+      }
+      toast(mode==="long" ? "長圖已產生" : `已產生 ${files.length} 張圖`);
+    }catch(err){ toast(err && err.message==="load" ? "圖片工具載入失敗，請重新整理再試" : "圖片產生失敗，請改用「下載 PDF」"); }
+    holder.remove(); SS.pngBusy = false; draw();
+  }
+
   function draw(){
     const c = S.courses.find(x=>x.id===SS.id); if(!c){ close(); return; }
     if(!SS.cols) SS.cols = colsOf(c).map(x=>({...x}));
@@ -269,6 +334,9 @@
         ${hasUnit?`<label><input type="checkbox" data-ss="unitOnly"${SS.unitOnly?" checked":""}> 只列${esc(c.listUnit)}業務中心</label>`:""}
         <button type="button" class="btn" data-ss="panel" aria-expanded="${SS.panel}">${SS.panel?"收起欄位設定":"欄位設定"}</button>
         <button type="button" class="btn primary" data-ss="print"${anyDoc?"":" disabled"}>下載 PDF</button>
+        <span class="ss-png"><button type="button" class="btn" data-ss="png"${anyDoc&&!SS.pngBusy?"":" disabled"} aria-haspopup="menu" aria-expanded="${!!SS.pngMenu}">${SS.pngBusy?"圖片產生中…":"🖼 下載圖片 PNG ▾"}</button>${SS.pngMenu?`<div class="ss-png-menu" role="menu">
+          <button type="button" role="menuitem" data-png="pages">每頁一張圖<small>跟 PDF 一樣分頁、保留簽到欄；適合列印、存檔</small></button>
+          <button type="button" role="menuitem" data-png="long">整份接成一張長圖<small>上下接成一張、不含簽到欄；適合傳 LINE 群組</small></button></div>`:""}</span>
         <button type="button" class="btn link" data-ss="close">關閉</button>
         ${SS.panel?settingsPanel(c):""}
         ${d.stats?`<span class="ss-statset">統計欄位：${st.all.length?st.all.map(f=>`<label><input type="checkbox" data-ss-stat="${esc(f.k)}"${d.skip.includes(f.k)?"":" checked"}> ${esc(f.label)}</label>`).join(""):'<span class="fixed">（沒有可統計的欄位）</span>'}<label><input type="checkbox" data-ss-doc="names"${d.names?" checked":""}> 附名單</label></span>`:""}
@@ -328,6 +396,9 @@
     draw();
   });
   box.addEventListener("click", e=>{
+    const pm = e.target.closest("[data-png]");
+    if(pm){ SS.pngMenu = false; exportPng(pm.dataset.png); return; }
+    if(SS.pngMenu && !e.target.closest(".ss-png")){ SS.pngMenu = false; draw(); }
     if(e.target.closest("[data-ss-title-reset]")){ const c=S.courses.find(x=>x.id===SS.id); if(c){ docsOf(c).title = ""; draw(); saveDocs(); } return; }
     const cb = e.target.closest("button[data-col]");
     if(cb){
@@ -341,6 +412,7 @@
     }
     const b = e.target.closest("[data-ss]"); if(!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
     if(b.dataset.ss==="panel"){ SS.panel = !SS.panel; draw(); return; }
+    if(b.dataset.ss==="png"){ SS.pngMenu = !SS.pngMenu; draw(); return; }
     if(b.dataset.ss==="close") close();
     if(b.dataset.ss==="print"){
       const c = S.courses.find(x=>x.id===SS.id);
