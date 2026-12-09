@@ -26,7 +26,7 @@ const S = {
   me: profileDone(savedMe) ? profileOf(savedMe) : null,
   adminKey: ss.get("cs-admin")||"", isOwner:false,
   editing:null, confirmDel:null, pendingJoin:null, busy:false, editProfile:false, loginOpen:false,
-  draft:{poster:"",payQr:""}, uploaded:[],
+  draft:{poster:"",poster2:"",payQr:""}, uploaded:[],
   importing:null, impRows:null, impMode:"replace", impText:"", impBusy:false,
 };
 const myKey = () => S.me ? keyOf(S.me) : null;
@@ -438,7 +438,7 @@ function courseCard(c){
         ${c.location?`<span>地點 <b>${esc(c.location)}</b></span>`:""}
         ${c.instructor?`<span>講師 <b>${esc(c.instructor)}</b></span>`:""}
       </div>
-      ${c.poster?`<button type="button" class="poster" data-act="zoom" data-src="${esc(blob(c.poster))}" aria-label="放大海報"><img src="${esc(blob(c.poster))}" alt="${esc(c.title)} 課程海報" loading="lazy"></button>`:""}
+      ${c.poster||c.poster2?`<div class="posters${c.poster&&c.poster2?" two":""}">${[c.poster,c.poster2].filter(Boolean).map((pp,i)=>`<button type="button" class="poster" data-act="zoom" data-src="${esc(blob(pp))}" aria-label="放大海報${c.poster&&c.poster2?` ${i+1}`:""}"><img src="${esc(blob(pp))}" alt="${esc(c.title)} 課程海報${c.poster&&c.poster2?` ${i+1}`:""}" loading="lazy"></button>`).join("")}</div>`:""}
       ${c.summary?`<p class="summary">${esc(c.summary)}</p>`:""}
       ${c.detail?`<details class="more"><summary>課程詳細介紹</summary><p>${linkify(c.detail)}</p></details>`:""}
       ${(c.payQr||c.payNote)?`<details class="more pay"${mine?" open":""}><summary>繳費資訊${mine?"（你已報名，請依下方資訊完成繳費）":""}</summary>
@@ -664,7 +664,8 @@ function adminView(){
         <label>報名狀態<select id="f-status"><option value="open"${c.status!=="closed"?" selected":""}>開放報名</option><option value="closed"${c.status==="closed"?" selected":""}>截止報名</option></select></label>
         <label class="full">一句話簡介<input id="f-summary" maxlength="140" value="${esc(c.summary)}" placeholder="這堂課能帶走什麼"></label>
         <label class="full">詳細介紹<textarea id="f-detail" maxlength="3000" placeholder="課程大綱、適合對象、需攜帶物品…">${esc(c.detail)}</textarea></label>
-        <div class="full upl"><span>課程海報（JPG、PNG、WebP；大圖會自動壓縮）</span><div class="upl-row" id="slot-poster">${uploadSlot("poster")}</div></div>
+        <div class="full upl"><span>課程海報（JPG、PNG、WebP；大圖會自動壓縮）・課程總覽顯示這張</span><div class="upl-row" id="slot-poster">${uploadSlot("poster")}</div></div>
+        <div class="full upl"><span>第 2 張海報（選填）・在全部課程的課程內容裡和第 1 張並排</span><div class="upl-row" id="slot-poster2">${uploadSlot("poster2")}</div></div>
         <fieldset class="full pay"><legend>繳費資訊</legend>
           <div class="upl"><span>繳費 QR Code 圖片</span><div class="upl-row" id="slot-payQr">${uploadSlot("payQr")}</div></div>
           <label>繳費說明<textarea id="f-paynote" maxlength="1000" placeholder="例如：費用 NT$500，請於 10/20 前轉帳，備註填寫姓名。&#10;銀行代碼 / 帳號、LINE Pay 或聯絡窗口…">${esc(c.payNote)}</textarea></label>
@@ -817,7 +818,7 @@ function uploadSlot(kind){
 function startEdit(id, kind){
   const c = id==="new" ? {} : (S.courses.find(x=>x.id===id)||{});
   S.editKind = id==="new" ? (kind||"course") : (isAward(c) ? "award" : "course");
-  S.editing=id; S.draft={poster:c.poster||"", payQr:c.payQr||""}; S.uploaded=[];
+  S.editing=id; S.draft={poster:c.poster||"", poster2:c.poster2||"", payQr:c.payQr||""}; S.uploaded=[];
 }
 function dropImages(ids){ ids=[...new Set(ids.filter(Boolean))]; if(ids.length) api("admin/image/delete",{ids}).catch(()=>{}); }
 async function shrink(file){
@@ -1016,7 +1017,7 @@ async function saveCourse(){
   }
   const course = { title, signupUrl, kind:$("#f-kind").value, hot:$("#f-hot").checked, date:v("f-date"), time:v("f-time"), location:v("f-location"), instructor:v("f-instructor"),
     capacity:Math.max(0, parseInt(v("f-capacity")||"0",10)||0), status:$("#f-status").value, summary:v("f-summary"),
-    detail:$("#f-detail").value.trim(), poster:S.draft.poster||"", payQr:S.draft.payQr||"", payNote:$("#f-paynote").value.trim(),
+    detail:$("#f-detail").value.trim(), poster:S.draft.poster||"", poster2:S.draft.poster2||"", payQr:S.draft.payQr||"", payNote:$("#f-paynote").value.trim(),
     listOnly:!!$("#f-listonly")?.checked, listUnit:($("#f-listunit")?.value||"").trim(), mealLabel:($("#f-meal-l")?.value||"").trim(), drinkLabel:($("#f-drink-l")?.value||"").trim() };
   const old = S.editing==="new" ? {} : (S.courses.find(x=>x.id===S.editing)||{});
   if(S.editing!=="new") course.id = S.editing;
@@ -1026,8 +1027,8 @@ async function saveCourse(){
   try{
     await api("admin/course",{course});
     toast(S.editing==="new"?"課程已發布":"已儲存");
-    const keep = new Set([course.poster, course.payQr]);
-    dropImages([old.poster, old.payQr, ...S.uploaded].filter(id=>id && !keep.has(id)));
+    const keep = new Set([course.poster, course.poster2, course.payQr]);
+    dropImages([old.poster, old.poster2, old.payQr, ...S.uploaded].filter(id=>id && !keep.has(id)));
     S.editing=null; S.uploaded=[];
   }catch(e){ $("#formErr").textContent = errMsg(e); if(btn) btn.disabled=false; if(e.error==="bad_key") adminLogout(); return; }
   await refresh();
