@@ -11,10 +11,10 @@
         note:"僅限當年度實際上課時數認列（不跨年累計）；五大證照取得後須登載於公勝方可認列 KPI 時數與 MP 加碼（已有證照請勿重複勾選）。",
         groups: [
           { id:"A", t:"A. 守護天使｜奠定基礎保險專業與銷售能力", mp:0.5, items:[it("A1","O'CAMP 迎星營",13), it("A2","ESS 銷售實戰班",24), it("A3","ACE TEAM_S線",16)] },
-          { id:"B", t:"B. 退休專家｜培養 MDRT", mp:0.5, items:[it("B1","保單年檢（呂宣慧）",7), it("B2","MDRT 退休專家班（林如喬）",24), it("B3","MDRT 退休專家班進階班",12), it("B4","退休金規劃實戰班（葉俊佑）",24), it("B5","RFA 退休理財規劃顧問",24)] },
-          { id:"C", t:"C. 頂尖財顧｜培養 COT", mp:1, items:[it("C1","RFC 認證財務顧問師",36), it("C2","AFP 理財規劃顧問",36),
-              it("C3","CFP 國際認證高級理財規劃顧問",48,{ alt:12, altIf:"C2", altBox:"我已持有 AFP 理財規劃顧問證照（已領取過時數）", altNote:"依規定已領 AFP 時數者，CFP 僅認列 12 小時" }),
-              it("C4","RFP 美國註冊財務策劃師",15), it("C5","千萬超業班",21), it("C6","MDRT 顧問培訓認證",24)] },
+          { id:"B", t:"B. 退休專家｜培養 MDRT", mp:0.5, items:[it("B1","保單年檢（呂宣慧）",7), it("B2","MDRT 退休專家班（林如喬）",24), it("B3","MDRT 退休專家班進階班",12), it("B4","退休金規劃實戰班（葉俊佑）",24), it("B5","RFA 退休理財規劃顧問",24,{ cert:true })] },
+          { id:"C", t:"C. 頂尖財顧｜培養 COT", mp:1, items:[it("C1","RFC 認證財務顧問師",36,{ cert:true }), it("C2","AFP 理財規劃顧問",36,{ cert:true }),
+              it("C3","CFP 國際認證高級理財規劃顧問",48,{ cert:true, alt:12, altIf:"C2", altBox:"我已持有 AFP 理財規劃顧問證照（已領取過時數）", altNote:"依規定已領 AFP 時數者，CFP 僅認列 12 小時" }),
+              it("C4","RFP 美國註冊財務策劃師",15,{ cert:true }), it("C5","千萬超業班",21), it("C6","MDRT 顧問培訓認證",24)] },
           { id:"D", t:"D. 傳承高手｜培養 TOT", mp:1, items:[it("D1","稅務高手 8 堂課（黃芳）",36), it("D2","財富傳承 24 張保單（黃芳）",25), it("D3","財傳大師班（黃芳）",24), it("D4","家族傳承班（陳聖儀）",60), it("D5","家傳白金班（陳聖儀）",60), it("D6","鉑金班（呂宣慧）",36), it("D7","高資產客戶經營全攻略（賴雅津）",27)] },
           { id:"E", t:"E. 標竿領袖｜培養團隊長・儲備單位主管", mp:1, items:[it("E1","EAM 組織實戰班",12), it("E2","ACE TEAM_R線",16), it("E3","GMTC MDRT 團隊長培訓專案",24)] },
         ] },
@@ -51,7 +51,7 @@
       } else for(const g of s.groups||[]) for(const x of g.items||[]){
         if(!checks[x.id]) continue;
         const hh = hoursOf(x, A); h += hh; mp += hh * (+g.mp||0);
-        lines.push({ id:x.id, label:`${x.id} ${x.n}`, name:x.n, h:hh });
+        lines.push({ id:x.id, label:`${x.id} ${x.n}`, name:x.n, h:hh, cert:!!x.cert });
       }
       total += h; secs.push({ s, h, lines });
     }
@@ -125,6 +125,9 @@ body:not(.tab-admin){padding-bottom:116px}
 #t48 label.t-it input{width:18px;height:18px;flex:none;margin:0;accent-color:#1E3A8A}
 #t48 label.t-it.on{border-color:#1E3A8A;background:var(--accent-soft)}
 #t48 label.t-it .c{font-family:var(--font-num);font-size:12px;color:#D97706;font-weight:600}
+#t48 .t-cert{display:inline-block;font-size:11.5px;font-weight:700;line-height:1;color:#B45309;border:1.5px solid #D97706;background:#FEF3C7;border-radius:4px;padding:2px 3px;margin-right:4px;vertical-align:1px}
+#t48 .t-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:8px;padding:8px 12px;margin:-2px 0 10px;font-size:13.5px;color:var(--ink)}
+#t48 .t-sync[hidden]{display:none}
 #t48 label.t-it .h{margin-left:auto;font-family:var(--font-num);font-size:13px;color:var(--muted);white-space:nowrap}
 #t48 label.t-it .h s{opacity:.6;margin-right:4px}
 #t48 label.t-alt{flex-direction:row;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);padding:6px 10px;border:1px dashed #D97706;border-radius:8px}
@@ -163,6 +166,7 @@ body:not(.tab-admin){padding-bottom:116px}
 .t48-card li{display:flex;gap:8px;font-size:13.5px;line-height:1.5}
 .t48-card li .k{flex:none;color:#6b7280;width:7em}
 .t48-card li .v{flex:1;display:flex;flex-direction:column;gap:2px}
+.t48-card .cert{font-style:normal;display:inline-block;font-size:11px;font-weight:700;line-height:1;color:#B45309;border:1.5px solid #D97706;background:#FEF3C7;border-radius:4px;padding:2px 3px;margin-right:4px;vertical-align:1px}
 .t48-card li .h{flex:none;font-family:var(--font-num);font-weight:600;color:#1E3A8A}
 .t48-card .ft{background:#f3f4f6;color:#6b7280;font-size:11.5px;padding:6px 16px;text-align:right}
 #t48c .t-cbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -271,7 +275,7 @@ body:not(.tab-admin){padding-bottom:116px}
   }
   function itemHTML(x, g){
     const on = !!F.checks[x.id], alt = altOn(x, F);
-    return `<label class="t-it${on?" on":""}" data-it="${esc(x.id)}"><input type="checkbox" data-t48c="${esc(x.id)}"${on?" checked":""}><span><span class="c">${esc(x.id)}</span> ${esc(x.n)}</span><span class="h">${alt?`<s>${f1(x.h)}h</s>${f1(x.alt)}h`:`${f1(x.h)}h`}</span></label>`;
+    return `<label class="t-it${on?" on":""}" data-it="${esc(x.id)}"><input type="checkbox" data-t48c="${esc(x.id)}"${on?" checked":""}><span><span class="c">${esc(x.id)}</span> ${x.cert?`<span class="t-cert" title="取得證照">證</span>`:""}${esc(x.n)}</span><span class="h">${alt?`<s>${f1(x.h)}h</s>${f1(x.alt)}h`:`${f1(x.h)}h`}</span></label>`;
   }
   function secHTML(cf, s, i, r){
     const sub = r.secs[i].h, open = F.open[s.id] ? " open" : "";
@@ -301,6 +305,7 @@ body:not(.tab-admin){padding-bottom:116px}
         <label>姓名<input type="text" maxlength="30" data-t48f="name" value="${esc(F.name)}"></label>
         <label class="t-rank">職級身分<select data-t48f="rank"><option value="">請選擇</option>${RANKS.map(x=>`<option${F.rank===x?" selected":""}>${x}</option>`).join("")}</select></label>
       </div>
+      <div class="t-sync" id="t48sync" role="status" hidden></div>
       <div class="t-dash" id="t48dash">${dashHTML(cf, r)}</div>
       ${cf.secs.map((s,i)=>secHTML(cf, s, i, r)).join("")}
       <div class="t-foot">
@@ -325,18 +330,42 @@ body:not(.tab-admin){padding-bottom:116px}
       if(s.type==="count"){ const o = box.querySelector(`[data-t48o="${CSS.escape(s.id)}"]`), n = +F.counts[s.id]||0; if(o) o.innerHTML = `預計參與 <b>${n}</b> ${esc(s.unit)} ＝ <b>${f1(n*s.per)}</b> 小時`; const rg = box.querySelector(`input[type=range][data-t48n="${CSS.escape(s.id)}"]`); if(rg && +rg.value!==n) rg.value = n; }
       else if(s.all){ const b = box.querySelector(`[data-t48all="${CSS.escape(s.id)}"]`); if(b) b.textContent = s.groups.every(g=>g.items.every(x=>F.checks[x.id]))?"全部取消":"一鍵全選"; }
     }
-    saveF();
+    F.editedAt = new Date().toISOString(); saveF();
   }
   const setTop = () => { const h = box.querySelector(".t-top"); if(h) box.style.setProperty("--t48top", h.offsetHeight+"px"); };
   window.addEventListener("resize", ()=>{ if(!box.hidden) setTop(); });
-  function open(){ loadF(); draw(); box.hidden = false; setTop(); document.documentElement.style.overflow = "hidden"; box.scrollTop = 0; setTimeout(()=>box.querySelector("[data-t48x=close]")?.focus(), 0); }
+  function open(){ loadF(); draw(); box.hidden = false; setTop(); syncCheck(); document.documentElement.style.overflow = "hidden"; box.scrollTop = 0; setTimeout(()=>box.querySelector("[data-t48x=close]")?.focus(), 0); }
   function close(){ box.hidden = true; box.innerHTML = ""; document.documentElement.style.overflow = ""; btn.focus(); }
   btn.addEventListener("click", open);
   window.openT48 = open;
+  // 換裝置同步：用「事業部＋姓名」找已送出的紀錄
+  let syncSeq = 0, syncSrv = null;
+  function applySrv(srv, key){
+    const d = srv.data || {};
+    F.checks = d.checks || {}; F.counts = d.counts || {}; F.hasAlt = !!d.hasAlt;
+    if(srv.rank) F.rank = srv.rank;
+    F.sentAt = srv.at; F.sentKey = key; F.editedAt = srv.at; saveF();
+    draw(); setTop();
+    const sy = document.getElementById("t48sync"); if(sy){ sy.innerHTML = `✅ 已載入您 ${esc(fmtTime(srv.at))} 送出的紀錄`; sy.hidden = false; }
+  }
+  async function syncCheck(){
+    if(!F.division || !F.name) return;
+    const key = F.division+"|"+F.name, seq = ++syncSeq;
+    let j; try{ j = await api("t48/mine", { division:F.division, name:F.name }); }catch(_){ return; }
+    if(seq!==syncSeq || box.hidden || !j.found || key!==F.division+"|"+F.name) return;
+    const srv = j.item;
+    if(F.sentKey===key && F.sentAt && srv.at <= F.sentAt) return;
+    const empty = !Object.keys(F.checks||{}).length && !Object.values(F.counts||{}).some(Boolean);
+    const unsent = !!F.editedAt && (!F.sentAt || F.editedAt > F.sentAt);
+    if(empty || !unsent){ applySrv(srv, key); return; }
+    syncSrv = { srv, key };
+    const sy = document.getElementById("t48sync");
+    if(sy){ sy.innerHTML = `找到您 ${esc(fmtTime(srv.at))} 送出的紀錄（這台裝置上有還沒送出的修改）<button type="button" class="btn sm primary" data-t48x="load">載入已送出的紀錄</button><button type="button" class="btn sm link" data-t48x="keep">保留目前內容</button>`; sy.hidden = false; }
+  }
 
   box.addEventListener("change", e=>{
     const t = e.target, d = t.dataset;
-    if(d.t48f){ F[d.t48f] = t.value.trim(); saveF(); return; }
+    if(d.t48f){ F[d.t48f] = t.value.trim(); saveF(); if(d.t48f!=="rank") syncCheck(); return; }
     if(d.t48c){ if(t.checked) F.checks[d.t48c] = true; else delete F.checks[d.t48c]; }
     else if(d.t48alt){ F.hasAlt = t.checked; }
     else if(d.t48n){ F.counts[d.t48n] = +t.value; }
@@ -351,6 +380,8 @@ body:not(.tab-admin){padding-bottom:116px}
     if(d.t48d){ const s = cf.secs.find(x=>x.id===d.t48d); if(!s) return; F.counts[s.id] = Math.max(0, Math.min(s.max, (+F.counts[s.id]||0) + (+d.d))); update(); }
     else if(d.t48all){ const s = cf.secs.find(x=>x.id===d.t48all); const all = s.groups.every(g=>g.items.every(x=>F.checks[x.id])); for(const g of s.groups) for(const x of g.items){ if(all) delete F.checks[x.id]; else F.checks[x.id] = true; const cb = box.querySelector(`[data-t48c="${CSS.escape(x.id)}"]`); if(cb) cb.checked = !all; } update(); }
     else if(d.t48x==="close") close();
+    else if(d.t48x==="load"){ if(syncSrv) applySrv(syncSrv.srv, syncSrv.key); }
+    else if(d.t48x==="keep"){ const sy = document.getElementById("t48sync"); if(sy) sy.hidden = true; setTop(); }
     else if(d.t48x==="reset"){ if(!confirm("確定要清空所有勾選與數值嗎？（姓名和事業部會保留）")) return; Object.assign(F, { checks:{}, counts:{}, hasAlt:false }); saveF(); draw(); setTop(); }
     else if(d.t48x==="copy") copyText(lineText(cf));
     else if(d.t48x==="card") showCard(cf);
@@ -365,7 +396,7 @@ body:not(.tab-admin){padding-bottom:116px}
     b.disabled = true; er.textContent = "";
     try{
       const j = await api("t48/submit", { division:F.division, name:F.name, rank:F.rank, unit:F.unit, total:r.total, mp:r.mp, data:{ checks:F.checks, counts:F.counts, hasAlt:F.hasAlt } });
-      F.sentAt = j.at || new Date().toISOString(); saveF();
+      F.sentAt = j.at || new Date().toISOString(); F.sentKey = F.division+"|"+F.name; F.editedAt = F.sentAt; saveF(); const sy = document.getElementById("t48sync"); if(sy) sy.hidden = true;
       const s = document.getElementById("t48sent"); if(s) s.textContent = `✅ 已送出（${fmtTime(F.sentAt)}）。之後再修改，按「送出」就會更新。`;
       toast(`已送出：${f1(r.total)} 小時`);
     }catch(ex){ er.textContent = ex && ex.error==="too_fast" ? "送出太頻繁，請 1 分鐘後再試" : errMsg(ex); }
@@ -378,7 +409,7 @@ body:not(.tab-admin){padding-bottom:116px}
       `預估學習地圖 MP 加碼：+${mpTxt(r.mp)} 萬${r.capped?"（已達上限）":""}`, "--- 預計參與項目 ---"];
     for(const x of r.secs){ if(!x.lines.length) continue;
       L.push(`• ${x.s.short||x.s.t}（${f1(x.h)}h）`);
-      if(x.s.type==="count") L.push(`　${x.lines[0].label}`); else for(const l of x.lines) L.push(`　${x.s.id==="map"?l.id+" ":""}${l.name} ${f1(l.h)}h`);
+      if(x.s.type==="count") L.push(`　${x.lines[0].label}`); else for(const l of x.lines) L.push(`　${x.s.id==="map"?l.id+" ":""}${l.cert?"【證】":""}${l.name} ${f1(l.h)}h`);
     }
     if(!r.secs.some(x=>x.lines.length)) L.push("（尚未勾選）");
     return L.join("\n");
@@ -398,7 +429,7 @@ body:not(.tab-admin){padding-bottom:116px}
       <div class="who">${esc(F.division||"—")}・<b>${esc(F.name||"—")}</b>${F.rank?`・${esc(F.rank)}`:""}</div>
       <div class="big"><b>${f1(r.total)}</b><span>小時</span><span class="t48-tag ${s.k}">${s.k==="ok"?"🎉 已達成 "+cf.target+"h":s.k==="half"?"👍 已過半年線":"⚠️ 未達 "+cf.half+"h"}</span></div>
       <div class="mp">預估學習地圖 MP 加碼：<b>+${mpTxt(r.mp)} 萬</b>${r.capped?"（已達上限）":""}</div>
-      <ul>${r.secs.filter(x=>x.lines.length).map(x=>`<li><span class="k">${esc(x.s.short||x.s.t)}</span><span class="v">${x.s.type==="count"?esc(x.lines[0].label):x.lines.map(l=>`<span>${esc((x.s.id==="map"?l.id+" ":"")+l.name)}</span>`).join("")}</span><span class="h">${f1(x.h)}h</span></li>`).join("") || `<li><span class="v">尚未勾選任何項目</span></li>`}</ul>
+      <ul>${r.secs.filter(x=>x.lines.length).map(x=>`<li><span class="k">${esc(x.s.short||x.s.t)}</span><span class="v">${x.s.type==="count"?esc(x.lines[0].label):x.lines.map(l=>`<span>${x.s.id==="map"?esc(l.id)+" ":""}${l.cert?`<i class="cert">證</i>`:""}${esc(l.name)}</span>`).join("")}</span><span class="h">${f1(x.h)}h</span></li>`).join("") || `<li><span class="v">尚未勾選任何項目</span></li>`}</ul>
       <div class="ft">${esc(fmtTime(new Date().toISOString()))} 產生</div></div>`;
   }
   function showCard(cf){
@@ -604,7 +635,7 @@ body:not(.tab-admin){padding-bottom:116px}
         <label>說明（同事會看到）<textarea data-cf="secs.${si}.note" maxlength="300">${esc(s.note||"")}</textarea></label>
         ${s.type==="count"?"":(s.groups||[]).map((g,gi)=>`<div class="grp">
           ${(s.groups.length>1||g.t||+g.mp)?`<div class="row"><label>分類名稱${inp(`secs.${si}.groups.${gi}.t`,g.t,"w-l")}</label><label>MP 加碼（萬／小時）${inp(`secs.${si}.groups.${gi}.mp`,g.mp,"w-s",1)}</label>${s.groups.length>1?`<button type="button" class="btn sm link" data-t48a="cfg-delg" data-s="${si}" data-g="${gi}">刪除這個分類</button>`:""}</div>`:""}
-          <table><thead><tr><th>代號</th><th>項目名稱</th><th>時數</th><th></th></tr></thead><tbody>${g.items.map((x,xi)=>`<tr><td class="cid">${inp(`secs.${si}.groups.${gi}.items.${xi}.id`,x.id)}</td><td>${inp(`secs.${si}.groups.${gi}.items.${xi}.n`,x.n)}${x.alt!=null&&x.alt!==""?`<div class="who" style="font-size:12px">特殊規則：${esc(x.altNote||"")}（改認列 ${inp(`secs.${si}.groups.${gi}.items.${xi}.alt`,x.alt,"w-s",1)} 小時）</div>`:""}</td><td class="ch">${inp(`secs.${si}.groups.${gi}.items.${xi}.h`,x.h,"",1)}</td><td class="cx"><button type="button" class="btn sm link" data-t48a="cfg-deli" data-s="${si}" data-g="${gi}" data-i="${xi}" aria-label="刪除 ${esc(x.n)}">🗑</button></td></tr>`).join("")}</tbody></table>
+          <table><thead><tr><th>代號</th><th>項目名稱</th><th>時數</th><th>證照</th><th></th></tr></thead><tbody>${g.items.map((x,xi)=>`<tr><td class="cid">${inp(`secs.${si}.groups.${gi}.items.${xi}.id`,x.id)}</td><td>${inp(`secs.${si}.groups.${gi}.items.${xi}.n`,x.n)}${x.alt!=null&&x.alt!==""?`<div class="who" style="font-size:12px">特殊規則：${esc(x.altNote||"")}（改認列 ${inp(`secs.${si}.groups.${gi}.items.${xi}.alt`,x.alt,"w-s",1)} 小時）</div>`:""}</td><td class="ch">${inp(`secs.${si}.groups.${gi}.items.${xi}.h`,x.h,"",1)}</td><td class="cx" style="text-align:center"><input type="checkbox" style="width:18px;height:18px" data-cfc="secs.${si}.groups.${gi}.items.${xi}.cert"${x.cert?" checked":""} aria-label="${esc(x.n)} 是證照"></td><td class="cx"><button type="button" class="btn sm link" data-t48a="cfg-deli" data-s="${si}" data-g="${gi}" data-i="${xi}" aria-label="刪除 ${esc(x.n)}">🗑</button></td></tr>`).join("")}</tbody></table>
           <button type="button" class="btn sm" data-t48a="cfg-addi" data-s="${si}" data-g="${gi}">＋ 新增項目</button></div>`).join("")}
         ${s.type==="count"?"":`<div class="row" style="margin-top:8px">${s.id==="map"||s.groups.length>1?`<button type="button" class="btn sm" data-t48a="cfg-addg" data-s="${si}">＋ 新增分類</button>`:""}<button type="button" class="btn sm link" data-t48a="cfg-dels" data-s="${si}">刪除整個區塊</button></div>`}
       </fieldset>`).join("")}
@@ -632,7 +663,8 @@ body:not(.tab-admin){padding-bottom:116px}
   document.addEventListener("input", e=>{
     const t = e.target;
     if(t.closest("#t48adm")){
-      if(t.dataset.cf && T.cfg){ setPath(T.cfg, t.dataset.cf, t.dataset.num ? (t.value===""?"":+t.value) : t.value); }
+      if(t.dataset.cfc && T.cfg){ setPath(T.cfg, t.dataset.cfc, t.checked); }
+      else if(t.dataset.cf && T.cfg){ setPath(T.cfg, t.dataset.cf, t.dataset.num ? (t.value===""?"":+t.value) : t.value); }
       else if(t.dataset.t48a==="q"){ T.q = t.value; drawList(); }
     }
   });

@@ -169,6 +169,7 @@ function cleanT48Cfg(c) {
   c = c && typeof c === "object" ? c : {};
   const items = a => (Array.isArray(a) ? a : []).slice(0, 40).map(x => {
     const o = { id: str(x?.id, 12), n: str(x?.n, 60), h: num(x?.h, 0, 500) };
+    if (x?.cert === true) o.cert = true;
     if (x?.alt != null && x.alt !== "") { o.alt = num(x.alt, 0, 500); o.altIf = str(x?.altIf, 12); o.altBox = str(x?.altBox, 80); o.altNote = str(x?.altNote, 80); }
     return o;
   }).filter(x => T48_ID.test(x.id) && x.n);
@@ -357,6 +358,14 @@ export async function onRequest({ request, env, params }) {
         return J({ ok: true });
       }
 
+      case "t48/mine": {
+        const division = str(body.division, 30), name = str(body.name, 30);
+        if (!division || !name) return J({ ok: true, found: false });
+        const x = await db.prepare("SELECT rank, data, at FROM t48 WHERE pkey = ?").bind(normName(name) + "|" + normUnit(division)).first();
+        if (!x) return J({ ok: true, found: false });
+        let d = {}; try { d = JSON.parse(x.data); } catch (e) {}
+        return J({ ok: true, found: true, item: { rank: x.rank, at: x.at, data: d } });
+      }
       case "t48/submit": {
         const division = str(body.division, 30), name = str(body.name, 30), rank = str(body.rank, 20);
         if (!division || !name) return J({ ok: false, error: "bad_input" }, 400);
