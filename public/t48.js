@@ -82,13 +82,17 @@ body:not(.tab-admin){padding-bottom:116px}
 #t48{position:fixed;inset:0;z-index:230;background:var(--bg);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #t48[hidden]{display:none}
 #t48 .t-in{max-width:760px;margin:0 auto;padding:0 14px 40px}
-#t48 .t-top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 0 8px}
-#t48 .t-top h2{font-size:18px;color:var(--ink);margin-right:auto}
+#t48 .t-top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 0 8px;margin:0 -14px;padding-left:14px;padding-right:14px;border-bottom:1px solid var(--line)}
+#t48 .t-close{background:#DC2626;border:1px solid #DC2626;color:#fff;font-weight:700;border-radius:8px;padding:7px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
+#t48 .t-close:hover{background:#B91C1C}
+#t48 .t-close:focus-visible{outline:3px solid #FCA5A5;outline-offset:2px}
+#t48 .t-id{margin-top:10px}
+#t48 .t-top h2{font-size:17px;line-height:1.35;color:var(--ink);margin-right:auto}
 #t48 .t-id{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
 #t48 .t-id label{font-size:12.5px}
 #t48 .t-id input,#t48 .t-id select{font-size:16px;padding:7px 9px}
 @media (max-width:560px){#t48 .t-id{grid-template-columns:1fr 1fr}#t48 .t-id .t-rank{grid-column:1/-1}}
-#t48 .t-dash{position:sticky;top:0;z-index:3;background:#1E3A8A;color:#fff;border-radius:0 0 12px 12px;padding:10px 14px 12px;margin:0 -14px 14px;box-shadow:0 6px 16px -8px rgba(0,0,0,.45)}
+#t48 .t-dash{position:sticky;top:var(--t48top,52px);z-index:3;background:#1E3A8A;color:#fff;border-radius:0 0 12px 12px;padding:10px 14px 12px;margin:0 -14px 14px;box-shadow:0 6px 16px -8px rgba(0,0,0,.45)}
 #t48 .t-num{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:14px}
 #t48 .t-num b{font-family:var(--font-num);font-size:30px;line-height:1.1;color:#FCD34D}
 #t48 .t-num .t-goal{opacity:.85}
@@ -157,8 +161,8 @@ body:not(.tab-admin){padding-bottom:116px}
 .t48-card .mp{padding:2px 16px 8px;font-size:13.5px;color:#92400E}
 .t48-card ul{list-style:none;margin:0;padding:8px 16px 14px;border-top:1px solid #e5e7eb;display:flex;flex-direction:column;gap:6px}
 .t48-card li{display:flex;gap:8px;font-size:13.5px;line-height:1.5}
-.t48-card li .k{flex:none;color:#6b7280;min-width:6.5em}
-.t48-card li .v{flex:1}
+.t48-card li .k{flex:none;color:#6b7280;width:7em}
+.t48-card li .v{flex:1;display:flex;flex-direction:column;gap:2px}
 .t48-card li .h{flex:none;font-family:var(--font-num);font-weight:600;color:#1E3A8A}
 .t48-card .ft{background:#f3f4f6;color:#6b7280;font-size:11.5px;padding:6px 16px;text-align:right}
 #t48c .t-cbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -291,7 +295,7 @@ body:not(.tab-admin){padding-bottom:116px}
   function draw(){
     const cf = cfg(), r = calc(cf, F);
     box.innerHTML = `<div class="t-in">
-      <div class="t-top"><h2>📚 ${cf.year} 培訓時數 ${cf.target}h 達標自評</h2><button type="button" class="btn link" data-t48x="close">✕ 關閉</button></div>
+      <div class="t-top"><h2>📚 ${cf.year} 培訓時數 ${cf.target}h 達標自評</h2><button type="button" class="t-close" data-t48x="close">✕ 關閉</button></div>
       <div class="t-id">
         <label>事業部／單位<input type="text" maxlength="30" data-t48f="division" value="${esc(F.division)}" placeholder="例如：羿升"></label>
         <label>姓名<input type="text" maxlength="30" data-t48f="name" value="${esc(F.name)}"></label>
@@ -323,7 +327,9 @@ body:not(.tab-admin){padding-bottom:116px}
     }
     saveF();
   }
-  function open(){ loadF(); draw(); box.hidden = false; document.documentElement.style.overflow = "hidden"; box.scrollTop = 0; setTimeout(()=>box.querySelector("[data-t48x=close]")?.focus(), 0); }
+  const setTop = () => { const h = box.querySelector(".t-top"); if(h) box.style.setProperty("--t48top", h.offsetHeight+"px"); };
+  window.addEventListener("resize", ()=>{ if(!box.hidden) setTop(); });
+  function open(){ loadF(); draw(); box.hidden = false; setTop(); document.documentElement.style.overflow = "hidden"; box.scrollTop = 0; setTimeout(()=>box.querySelector("[data-t48x=close]")?.focus(), 0); }
   function close(){ box.hidden = true; box.innerHTML = ""; document.documentElement.style.overflow = ""; btn.focus(); }
   btn.addEventListener("click", open);
   window.openT48 = open;
@@ -345,7 +351,7 @@ body:not(.tab-admin){padding-bottom:116px}
     if(d.t48d){ const s = cf.secs.find(x=>x.id===d.t48d); if(!s) return; F.counts[s.id] = Math.max(0, Math.min(s.max, (+F.counts[s.id]||0) + (+d.d))); update(); }
     else if(d.t48all){ const s = cf.secs.find(x=>x.id===d.t48all); const all = s.groups.every(g=>g.items.every(x=>F.checks[x.id])); for(const g of s.groups) for(const x of g.items){ if(all) delete F.checks[x.id]; else F.checks[x.id] = true; const cb = box.querySelector(`[data-t48c="${CSS.escape(x.id)}"]`); if(cb) cb.checked = !all; } update(); }
     else if(d.t48x==="close") close();
-    else if(d.t48x==="reset"){ if(!confirm("確定要清空所有勾選與數值嗎？（姓名和事業部會保留）")) return; Object.assign(F, { checks:{}, counts:{}, hasAlt:false }); saveF(); draw(); }
+    else if(d.t48x==="reset"){ if(!confirm("確定要清空所有勾選與數值嗎？（姓名和事業部會保留）")) return; Object.assign(F, { checks:{}, counts:{}, hasAlt:false }); saveF(); draw(); setTop(); }
     else if(d.t48x==="copy") copyText(lineText(cf));
     else if(d.t48x==="card") showCard(cf);
     else if(d.t48x==="send") send(t);
@@ -371,7 +377,8 @@ body:not(.tab-admin){padding-bottom:116px}
       `預計年度總時數：${f1(r.total)} 小時（${s.k==="ok"?`已達成 ${cf.target}h 目標！`:s.k==="half"?`已過半年線，還差 ${f1(cf.target-r.total)}h`:`未達 ${cf.half}h，還差 ${f1(cf.target-r.total)}h`}）`,
       `預估學習地圖 MP 加碼：+${mpTxt(r.mp)} 萬${r.capped?"（已達上限）":""}`, "--- 預計參與項目 ---"];
     for(const x of r.secs){ if(!x.lines.length) continue;
-      L.push(x.s.type==="count" ? `• ${x.s.short||x.s.t}：${x.lines[0].label}(${f1(x.h)}h)` : `• ${x.s.short||x.s.t}：${x.lines.map(l=>`${x.s.id==="map"?l.id+" ":""}${l.name}(${f1(l.h)}h)`).join("、")}`);
+      L.push(`• ${x.s.short||x.s.t}（${f1(x.h)}h）`);
+      if(x.s.type==="count") L.push(`　${x.lines[0].label}`); else for(const l of x.lines) L.push(`　${x.s.id==="map"?l.id+" ":""}${l.name} ${f1(l.h)}h`);
     }
     if(!r.secs.some(x=>x.lines.length)) L.push("（尚未勾選）");
     return L.join("\n");
@@ -391,7 +398,7 @@ body:not(.tab-admin){padding-bottom:116px}
       <div class="who">${esc(F.division||"—")}・<b>${esc(F.name||"—")}</b>${F.rank?`・${esc(F.rank)}`:""}</div>
       <div class="big"><b>${f1(r.total)}</b><span>小時</span><span class="t48-tag ${s.k}">${s.k==="ok"?"🎉 已達成 "+cf.target+"h":s.k==="half"?"👍 已過半年線":"⚠️ 未達 "+cf.half+"h"}</span></div>
       <div class="mp">預估學習地圖 MP 加碼：<b>+${mpTxt(r.mp)} 萬</b>${r.capped?"（已達上限）":""}</div>
-      <ul>${r.secs.filter(x=>x.lines.length).map(x=>`<li><span class="k">${esc(x.s.short||x.s.t)}</span><span class="v">${x.s.type==="count"?esc(x.lines[0].label):x.lines.map(l=>esc((x.s.id==="map"?l.id+" ":"")+l.name)).join("、")}</span><span class="h">${f1(x.h)}h</span></li>`).join("") || `<li><span class="v">尚未勾選任何項目</span></li>`}</ul>
+      <ul>${r.secs.filter(x=>x.lines.length).map(x=>`<li><span class="k">${esc(x.s.short||x.s.t)}</span><span class="v">${x.s.type==="count"?esc(x.lines[0].label):x.lines.map(l=>`<span>${esc((x.s.id==="map"?l.id+" ":"")+l.name)}</span>`).join("")}</span><span class="h">${f1(x.h)}h</span></li>`).join("") || `<li><span class="v">尚未勾選任何項目</span></li>`}</ul>
       <div class="ft">${esc(fmtTime(new Date().toISOString()))} 產生</div></div>`;
   }
   function showCard(cf){
