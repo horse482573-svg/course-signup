@@ -162,6 +162,27 @@ async function feedbackNew(db) {
 }
 const FB_KINDS = { idea: 1, bug: 1, other: 1 };
 
+// ---------- 48h 培訓時數自評 ----------
+const num = (v, lo, hi, d = 0) => { const n = +v; return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 10) / 10)) : d; };
+const T48_ID = /^[A-Za-z0-9_-]{1,12}$/;
+function cleanT48Cfg(c) {
+  c = c && typeof c === "object" ? c : {};
+  const items = a => (Array.isArray(a) ? a : []).slice(0, 40).map(x => {
+    const o = { id: str(x?.id, 12), n: str(x?.n, 60), h: num(x?.h, 0, 500) };
+    if (x?.alt != null && x.alt !== "") { o.alt = num(x.alt, 0, 500); o.altIf = str(x?.altIf, 12); o.altBox = str(x?.altBox, 80); o.altNote = str(x?.altNote, 80); }
+    return o;
+  }).filter(x => T48_ID.test(x.id) && x.n);
+  return {
+    year: num(c.year, 2000, 2100, 2027), target: num(c.target, 1, 500, 48), half: num(c.half, 0, 500, 24), mpCap: num(c.mpCap, 0, 10000, 60),
+    secs: (Array.isArray(c.secs) ? c.secs : []).slice(0, 15).map(s => {
+      const o = { id: str(s?.id, 12), t: str(s?.t, 60), short: str(s?.short, 20), note: str(s?.note, 300), type: s?.type === "count" ? "count" : "check" };
+      if (o.type === "count") { o.unit = str(s?.unit, 4) || "堂"; o.per = num(s?.per, 0, 100, 1); o.max = Math.round(num(s?.max, 1, 100, 12)); o.ui = s?.ui === "seg" ? "seg" : "slider"; }
+      else { o.all = s?.all === true; o.groups = (Array.isArray(s?.groups) ? s.groups : []).slice(0, 10).map(g => ({ id: str(g?.id, 12), t: str(g?.t, 60), mp: num(g?.mp, 0, 100), items: items(g?.items) })); }
+      return o;
+    }).filter(s => T48_ID.test(s.id) && s.t),
+  };
+}
+
 async function getCourse(db, id) {
   const r = await db.prepare("SELECT id, data FROM courses WHERE id = ?").bind(id).first();
   return r ? { id: r.id, ...JSON.parse(r.data) } : null;
@@ -176,15 +197,18 @@ export async function onRequest({ request, env, params }) {
   try {
     // ---------- public reads ----------
     if (method === "GET" && path === "state") {
-      const [cs, ss, rs, ns, cal] = await db.batch([
+      const [cs, ss, rs, ns, cal, t48c] = await db.batch([
         db.prepare("SELECT id, data FROM courses"),
         db.prepare("SELECT course_id, pkey, unit, division, name, title, via, at FROM signups ORDER BY at"),
         db.prepare("SELECT course_id, entries, imported_at FROM rosters"),
         db.prepare("SELECT data, updated_at FROM notice WHERE id = 'main'"),
         db.prepare("SELECT data FROM notice WHERE id = 'cal'"),
+        db.prepare("SELECT data FROM notice WHERE id = 't48cfg'"),
       ]);
       let calendars = [];
       try { const x = cal.results[0]; if (x) calendars = JSON.parse(x.data).items || []; } catch (e) {}
+      let t48cfg = null;
+      try { const x = t48c.results[0]; if (x) t48cfg = JSON.parse(x.data); } catch (e) {}
       let notice = null;
       try { const n = ns.results[0]; if (n) notice = { ...JSON.parse(n.data), updatedAt: n.updated_at }; } catch (e) {}
       const url = new URL(request.url);
@@ -230,6 +254,7 @@ export async function onRequest({ request, env, params }) {
         courses,
         notice,
         calendars,
+        t48cfg,
         signups,
         rosters,
       });
@@ -329,6 +354,67 @@ export async function onRequest({ request, env, params }) {
         }
         await db.prepare("INSERT INTO feedback (at, kind, body, name, contact, page, status, note, iph) VALUES (?, ?, ?, ?, ?, ?, 'new', '', ?)")
           .bind(now(), kind, text, anon ? "" : str(body.name, 20), str(body.contact, 80), str(body.page, 80), iph).run();
+        return J({ ok: true });
+      }
+
+      case "t48/submit": {
+        const division = str(body.division, 30), name = str(body.name, 30), rank = str(body.rank, 20);
+        if (!division || !name) return J({ ok: false, error: "bad_input" }, 400);
+        const d = body.data && typeof body.data === "object" ? body.data : {};
+        const checks = {}, counts = {};
+        for (const [k, v] of Object.entries(d.checks && typeof d.checks === "object" ? d.checks : {}).slice(0, 200)) if (v === true && T48_ID.test(k)) checks[k] = true;
+        for (const [k, v] of Object.entries(d.counts && typeof d.counts === "object" ? d.counts : {}).slice(0, 30)) if (T48_ID.test(k)) { const n = Math.round(num(v, 0, 100)); if (n) counts[k] = n; }
+        const data = JSON.stringify({ checks, counts, hasAlt: d.hasAlt === true });
+        const ip = request.headers.get("cf-connecting-ip") || "";
+        const iph = ip ? (await sha((env.ADMIN_PASSWORD || "") + "|t48|" + ip)).slice(0, 16) : "";
+        if (iph) {
+          const since = new Date(Date.now() - 60 * 1000).toISOString();
+          const r = await db.prepare("SELECT COUNT(*) AS n FROM t48 WHERE iph = ? AND at > ?").bind(iph, since).first();
+          if (r && r.n >= 10) return J({ ok: false, error: "too_fast" }, 429);
+        }
+        const pkey = normName(name) + "|" + normUnit(division);
+        await db.prepare("INSERT OR REPLACE INTO t48 (pkey, division, name, rank, unit, total, mp, data, at, iph) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(pkey, division, name, rank, str(body.unit, 20), num(body.total, 0, 5000), num(body.mp, 0, 10000), data, now(), iph).run();
+        return J({ ok: true, at: now() });
+      }
+      case "admin/t48/list": {
+        if (!canAll(who)) return deny();
+        const [r, f] = await db.batch([
+          db.prepare("SELECT pkey, division, name, rank, unit, total, mp, data, at FROM t48 ORDER BY at DESC LIMIT 2000"),
+          db.prepare("SELECT data FROM notice WHERE id = 't48fc'"),
+        ]);
+        let forecast = null;
+        try { if (f.results[0]) forecast = JSON.parse(f.results[0].data); } catch (e) {}
+        return J({ ok: true, items: r.results.map(x => { let d = {}; try { d = JSON.parse(x.data); } catch (e) {} return { ...x, data: d }; }), forecast });
+      }
+      case "admin/t48/delete": {
+        if (!canAll(who)) return deny();
+        const pkey = str(body.pkey, 80), x = await db.prepare("SELECT name, division FROM t48 WHERE pkey = ?").bind(pkey).first();
+        if (!x) return J({ ok: false, error: "not_found" }, 404);
+        await db.prepare("DELETE FROM t48 WHERE pkey = ?").bind(pkey).run();
+        await addLog(db, who, "t48", "刪除自評", x.division + " " + x.name);
+        return J({ ok: true });
+      }
+      case "admin/t48/cfg": {
+        if (!canAll(who)) return deny();
+        const cfg = cleanT48Cfg(body.cfg), text = JSON.stringify(cfg);
+        if (!cfg.secs.length) return J({ ok: false, error: "bad_input" }, 400);
+        if (text.length > 40000) return J({ ok: false, error: "too_large" }, 413);
+        await db.prepare("INSERT OR REPLACE INTO notice (id, data, updated_at) VALUES ('t48cfg', ?, ?)").bind(text, now()).run();
+        await addLog(db, who, "t48", "修改自評項目", str(body.what, 150));
+        return J({ ok: true, cfg });
+      }
+      case "admin/t48/forecast": {
+        if (!canAll(who)) return deny();
+        const list = (Array.isArray(body.list) ? body.list : []).slice(0, 30).map(x => {
+          const people = {}, counts = {};
+          for (const [k, v] of Object.entries(x?.people && typeof x.people === "object" ? x.people : {}).slice(0, 200)) if (T48_ID.test(k)) { const n = Math.round(num(v, 0, 100000)); if (n) people[k] = n; }
+          for (const [k, v] of Object.entries(x?.counts && typeof x.counts === "object" ? x.counts : {}).slice(0, 30)) if (T48_ID.test(k)) counts[k] = { avg: num(v?.avg, 0, 100), people: Math.round(num(v?.people, 0, 100000)) };
+          return { id: str(x?.id, 16), name: str(x?.name, 40) || "預測", division: str(x?.division, 30), head: Math.round(num(x?.head, 0, 100000)), people, counts, at: now() };
+        }).filter(x => x.id);
+        const text = JSON.stringify({ list });
+        if (text.length > 200000) return J({ ok: false, error: "too_large" }, 413);
+        await db.prepare("INSERT OR REPLACE INTO notice (id, data, updated_at) VALUES ('t48fc', ?, ?)").bind(text, now()).run();
         return J({ ok: true });
       }
 

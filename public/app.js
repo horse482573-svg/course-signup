@@ -117,11 +117,11 @@ function visitsBox(){
   </section>`;
 }
 async function refresh(soft){
-  const typing = soft && (S.rowEdit || (document.activeElement && document.activeElement.closest && document.activeElement.closest("#bgbox, #ss, #ntadmin, #stadmin, #fbadmin, .own-log, .row-edit, #importBox")));
+  const typing = soft && (S.rowEdit || (document.activeElement && document.activeElement.closest && document.activeElement.closest("#bgbox, #ss, #ntadmin, #stadmin, #fbadmin, #t48adm, #t48fc, .own-log, .row-edit, #importBox")));
   try{
     const q = S.me ? "?"+new URLSearchParams({n:S.me.name||"", d:S.me.division||"", u:S.me.unit||""}) : "";
     const r = await api("state"+q);
-    S.courses = r.courses; S.signups = r.signups; S.rosters = r.rosters || {}; S.notice = r.notice || null; S.calendars = r.calendars || []; S.fbNew = r.fbNew || 0;
+    S.courses = r.courses; S.signups = r.signups; S.rosters = r.rosters || {}; S.notice = r.notice || null; S.calendars = r.calendars || []; S.fbNew = r.fbNew || 0; S.t48cfg = r.t48cfg || null;
     S.loaded = true;
     $("#sync").textContent = "最後更新 " + fmtTime(new Date().toISOString()) + " · 每 20 秒自動更新";
   }catch(e){
@@ -676,10 +676,12 @@ function adminView(){
         <button type="submit" class="btn primary" ${S.busy?"disabled":""}>${e==="new"?"發布課程":"儲存變更"}</button>
       </div>
     </form></section>`
-    : `<div class="actions" style="margin-bottom:16px"><button class="btn primary" data-act="new">＋ 新增課程</button><button class="btn primary" data-act="new-award">＋ 新增獎勵</button><button class="btn${S.trialOpen?" primary":""}" data-act="trial" aria-expanded="${!!S.trialOpen}">🧮 預算試算</button>${S.courses.length&&canAll()?`<button class="btn" data-act="csv-all">下載全部報名名單 CSV</button>`:""}</div>`;
+    : `<div class="actions" style="margin-bottom:16px"><button class="btn primary" data-act="new">＋ 新增課程</button><button class="btn primary" data-act="new-award">＋ 新增獎勵</button><button class="btn${S.trialOpen?" primary":""}" data-act="trial" aria-expanded="${!!S.trialOpen}">🧮 預算試算</button>${canAll()&&typeof t48Forecast==="function"?`<button class="btn${S.fcOpen?" primary":""}" data-t48="fc-toggle" aria-expanded="${!!S.fcOpen}">🎯 單位預測達成人數</button>`:""}${S.courses.length&&canAll()?`<button class="btn" data-act="csv-all">下載全部報名名單 CSV</button>`:""}</div>`;
 
   const trial = !S.editing && S.trialOpen && typeof budgetSection==="function" ? `<div id="trialPanel">${budgetSection(trialCourse)}</div>` : "";
-  return form + trial + adminTable()
+  const fc = !S.editing && S.fcOpen && canAll() && typeof t48Forecast==="function" ? t48Forecast() : "";
+  return form + trial + fc + adminTable()
+    + (canAll() && typeof t48Admin==="function" && !S.editing ? fold("t48", t48Admin(), t48Extra()) : "")
     + (canAll() && typeof feedbackAdmin==="function" && !S.editing ? fold("feedback", feedbackAdmin(), feedbackExtra()) : "")
     + (canAll() && typeof noticeAdmin==="function" && !S.editing ? fold("notice", noticeAdmin()) : "")
     + (canAll() && typeof calendarAdmin==="function" && !S.editing ? fold("cal", calendarAdmin()) : "")
@@ -757,7 +759,7 @@ function adminStatus(c){
   return {label:"開放中", cls:"mine"};
 }
 /* 管理頁各區可收合（記在這台裝置） */
-const FOLD_DEFAULT = { feedback:false, notice:true, cal:true, staff:true, visits:true, courses:false, awards:false };   // true＝預設收合
+const FOLD_DEFAULT = { t48:true, feedback:false, notice:true, cal:true, staff:true, visits:true, courses:false, awards:false };   // true＝預設收合
 function foldClosed(k){ try{ const m = JSON.parse(localStorage.getItem("cs-fold")||"{}"); if(k in m) return !!m[k]; }catch(e){} return !!FOLD_DEFAULT[k]; }
 function setFold(k, closed){ try{ const m = JSON.parse(localStorage.getItem("cs-fold")||"{}"); m[k]=closed; localStorage.setItem("cs-fold", JSON.stringify(m)); }catch(e){} }
 function fold(k, html, extra){

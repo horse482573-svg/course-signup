@@ -40,3 +40,6 @@ CREATE INDEX IF NOT EXISTS logs_course ON logs (course_id, id);
 -- 使用回饋（匿名時不存姓名；iph＝IP 雜湊，只用來擋 1 分鐘內重複送出）
 CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT, body TEXT NOT NULL, name TEXT, contact TEXT, page TEXT, status TEXT NOT NULL DEFAULT 'new', note TEXT, iph TEXT, done_by TEXT, done_at TEXT);
 CREATE INDEX IF NOT EXISTS feedback_status ON feedback (status, id);
+
+-- 48h 培訓時數自評（同一人再送出會覆蓋；pkey＝姓名|事業部）
+CREATE TABLE IF NOT EXISTS t48 (pkey TEXT PRIMARY KEY, division TEXT, name TEXT, rank TEXT, unit TEXT, total REAL, mp REAL, data TEXT NOT NULL, at TEXT NOT NULL, iph TEXT);
