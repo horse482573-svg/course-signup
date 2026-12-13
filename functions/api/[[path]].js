@@ -231,7 +231,7 @@ export async function onRequest({ request, env, params }) {
       }
       // 非舉辦人只拿得到勾選「網站顯示」的其他欄位
       const pubExtra = {};
-      for (const c of courses) pubExtra[c.id] = new Set((c.cols || []).filter(x => x.pub && x.k.startsWith("x:")).map(x => x.k.slice(2)));
+      for (const c of courses) pubExtra[c.id] = new Set(["分組", "桌別", ...(c.cols || []).filter(x => x.pub && x.k.startsWith("x:")).map(x => x.k.slice(2))]);  // 分組、桌別一律公開（尾牙分桌顯示）
       const rosters = {};
       for (const r of rs.results) {
         const entries = [];

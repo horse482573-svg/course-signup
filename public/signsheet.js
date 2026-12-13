@@ -51,6 +51,12 @@
 .ss-tbl td.nm{font-size:12pt;font-weight:500;white-space:nowrap!important}
 .ss-tbl td.x{font-size:9pt;line-height:1.25;word-break:break-all}
 .ss-tbl td.q{font-size:14pt;font-weight:700;color:#000}
+.ss-gwrap{flex:1;display:flex;flex-direction:column;gap:4mm;padding-top:2mm;min-height:0}
+.ss-band{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;align-items:start}
+.ss-gcol th.gh{height:11mm;font-size:10pt;font-weight:700;line-height:1.25;padding:0 1mm}
+.ss-gcol th.gh span{display:block;font-weight:400;font-size:8.5pt;opacity:.9}
+.ss-gcol td.gnm{font-size:11pt;font-weight:500;line-height:1.15;text-align:left;padding-left:1.6mm;white-space:nowrap}
+.ss-gcol td.gnm small{display:block;font-size:7.5pt;color:#666;font-weight:400}
 .ss-foot{display:flex;justify-content:space-between;font-size:8.5pt;color:#333;padding-top:2mm}
 .st-doc{width:190mm;background:#fff;color:#222;box-shadow:0 2px 10px rgba(0,0,0,.18);box-sizing:border-box;padding:0 .6mm 4mm;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 .st-head{border-bottom:.35mm solid #222!important;margin-bottom:4mm}
@@ -110,9 +116,40 @@
     return base;
   }
 
+  /* ---------- 分組簽到表（名單有「分組」欄）：一組一個直欄，每排 4 組，放不下就換頁 ---------- */
+  function buildGroups(c, rows, o){
+    const gs = groupsOf(rows), n = rows.length, PER = 4, AREA = 236, rowH = 9;
+    const sg = signOn(c) && !o.long;
+    const kind = o.kind || (!signOn(c) ? "名單" : "簽到表");
+    const dShort = dateShort(c);
+    const sub = [c.time, c.location].filter(Boolean).join("　");
+    const pad = SS.blanks && !o.long ? 1 : 0;
+    const bands = []; for(let i=0;i<gs.length;i+=PER) bands.push(gs.slice(i, i+PER));
+    const hOf = b => 11 + Math.max(...b.map(g=>g.people.length)) * rowH + pad*rowH + 4;
+    const pages = []; let cur = [], used = 0;
+    for(const b of bands){ const h = hOf(b); if(!o.long && cur.length && used + h > AREA){ pages.push(cur); cur = []; used = 0; } cur.push(b); used += h; }
+    if(cur.length) pages.push(cur);
+    const colHTML = (g, rowsN) => {
+      let body = "";
+      for(let j=0;j<rowsN;j++){ const p = g.people[j];
+        body += p ? `<tr style="height:${rowH}mm"><td class="n">${j+1}</td><td class="gnm">${esc(p.name)}${p.division?`<small>${esc(p.division)}</small>`:""}</td>${sg?"<td></td>":""}</tr>`
+                  : `<tr style="height:${rowH}mm"><td class="n"></td><td></td>${sg?"<td></td>":""}</tr>`; }
+      return `<table class="ss-tbl ss-gcol"><colgroup><col style="width:6mm"><col>${sg?'<col style="width:16mm">':""}</colgroup>
+        <thead><tr><th colspan="${sg?3:2}" class="gh">${esc(g.name)}${g.tag&&!isSoloG(g.name)?`（${esc(g.tag)}）`:""}<span>${g.people.length} 人</span></th></tr></thead><tbody>${body}</tbody></table>`;
+    };
+    const html = pages.map((pg, pi)=>`<section class="ss-page${o.long?" long":""}">
+        <div class="ss-head"><h1 data-suf="${esc(kind)}">${esc([headTitle(c, dShort), kind].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
+        <div class="ss-gwrap">${pg.map(b=>{ const rn = Math.max(...b.map(g=>g.people.length)) + pad;
+          return `<div class="ss-band">${b.map(g=>colHTML(g, SS.blanks&&!o.long ? rn : g.people.length)).join("")}${"<div></div>".repeat(PER-b.length)}</div>`; }).join("")}</div>
+        <div class="ss-foot"><span>共 ${n} 人・${gs.filter(g=>!isSoloG(g.name)).length} 組</span><span>${o.long?"":`第 ${pi+1} / ${pages.length} 頁`}</span></div>
+      </section>`).join("");
+    return {html, n, pages: pages.length, single:false};
+  }
+
   function build(c, o){
     o = o || {};
     const rows = o.rows || rowsFor(c), n = rows.length;
+    if(!o.cols && !o.rows && typeof groupsOf==="function" && groupsOf(rows)) return buildGroups(c, rows, o);
     const cols = o.cols || (SS.cols || colsOf(c)).filter(x=>x.sign);
     // 欄寬：序號 8mm、簽名至少 24mm；放不下就改單欄
     const widths = cols.map(x=>widthOf(x, rows));
@@ -207,7 +244,7 @@
     if(isMeal(c) || rows.some(p=>p.drink)) add("drink", lab("drink")||drinkL(c), p=>p.drink);
     if(isAward(c)) add("award", "獎勵", p=>shortAward(p.award));
     add("note", lab("note")||"備註", p=>p.note);
-    for(const key of xKeys(rows)) add("x:"+key, lab("x:"+key)||key, p=>(p.extra||{})[key]);
+    for(const key of xKeys(rows)) if(key!==GKEY && key!==TKEY) add("x:"+key, lab("x:"+key)||key, p=>(p.extra||{})[key]);
     return out;
   }
   function buildStats(c){
@@ -221,9 +258,13 @@
       ${f.arr.map(([v,ps])=>`<tr><td class="st-k">${esc(v)}</td><td class="st-n">${ps.length}</td>${d.names?`<td class="st-w">${ps.map(who).join("、")}</td>`:""}</tr>`).join("")}
       ${f.blank.length?`<tr class="st-blank"><td class="st-k">（未填）</td><td class="st-n">${f.blank.length}</td>${d.names?`<td class="st-w">${f.blank.map(who).join("、")}</td>`:""}</tr>`:""}
       <tr class="st-sum"><td class="st-k">合計</td><td class="st-n">${rows.length}</td>${d.names?"<td></td>":""}</tr></tbody></table></section>`;
+    const gs = groupsOf(rows);
+    const gsec = gs ? `<section class="st-sec"><h2>分組名單</h2><table class="st-t wide"><thead><tr><th>分組</th><th>人數</th><th>名單</th></tr></thead><tbody>
+      ${gs.map(g=>`<tr><td class="st-k">【${esc(g.name)}】${g.tag&&!isSoloG(g.name)?`<br><small>${esc(g.tag)}</small>`:""}</td><td class="st-n">${g.people.length}</td><td class="st-w">${g.people.map(p=>esc(p.name)+(isSoloG(g.name)&&(p.extra||{})[TKEY]?`（${esc(p.extra[TKEY])}）`:"")).join("、")}</td></tr>`).join("")}
+      <tr class="st-sum"><td class="st-k">合計</td><td class="st-n">${rows.length}</td><td>${gs.filter(g=>!isSoloG(g.name)).length} 組</td></tr></tbody></table></section>` : "";
     return { html: `<section class="st-doc">
       <div class="ss-head st-head"><h1 data-suf="統計表">${esc([headTitle(c, dShort), "統計表"].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
-      ${fs.length ? fs.map(tbl).join("") : `<p class="st-none">這份名單沒有可以統計的欄位（例如午餐、飲料、交通方式）。</p>`}
+      ${gsec}${fs.length ? fs.map(tbl).join("") : (gsec?"":`<p class="st-none">這份名單沒有可以統計的欄位（例如午餐、飲料、交通方式）。</p>`)}
       <div class="ss-foot"><span>共 ${rows.length} 人</span><span></span></div></section>`, all: statFields(c, rows) };
   }
 

@@ -452,7 +452,7 @@ function courseCard(c){
       <div class="roster">
         ${(()=>{ const lu=c.listOnly&&c.listUnit; S._shown = lu ? people.filter(r=>normUnit(r.unit)===normUnit(lu) || isMeP(r)) : people; return ""; })()}
         <h4>報名名單${c.listOnly&&c.listUnit?`（${esc(c.listUnit)}業務中心 ${people.filter(r=>normUnit(r.unit)===normUnit(c.listUnit)).length} 人，全部共 ${n} 人）`:""}${rosterInfo(c.id)?` · 已於 ${fmtTime(rosterInfo(c.id).importedAt)} 核對官方名單`:""}</h4>
-        ${S._shown.length?`<div class="plist">${(()=>{ const cc=colsOf(c, people), showDiv=cc.some(x=>x.k==="division"&&x.pub), more=cc.filter(x=>x.pub&&x.k!=="division"&&x.k!=="name"&&!x.blank);
+        ${S._shown.length&&groupsOf(S._shown)?groupBlock(S._shown, false):S._shown.length?`<div class="plist">${(()=>{ const cc=colsOf(c, people), showDiv=cc.some(x=>x.k==="division"&&x.pub), more=cc.filter(x=>x.pub&&x.k!=="division"&&x.k!=="name"&&!x.blank);
           return S._shown.map(r=>`<span class="pcell${isMeP(r)?" me":""}${r.confirmed?"":" pend"}${showDiv?"":" nodiv"}">${showDiv?`<span class="pdiv" title="${esc(r.division||"")}">${esc(r.division||"—")}</span>`:""}<span class="pname">${esc(shownName(r))}</span>${r.confirmed?"":`<small>待確認</small>`}${(()=>{ const t=more.map(x=>colVal(r,x.k)).filter(Boolean).join(" · "); return t?`<span class="pnote">${esc(t)}</span>`:""; })()}</span>`).join(""); })()}</div>`
            :`<span class="who">${n?`目前${esc(c.listOnly&&c.listUnit||"")}業務中心還沒有人報名。`:"還沒有人報名，成為第一位吧。"}</span>`}
       </div>
@@ -478,10 +478,34 @@ function headcountTally(list){
   return `<div class="tally"><h4>出席人數</h4>${row("同仁", total-guest)}${row("來賓", guest)}${row("合計", total+" 人", "tally-sum")}<div class="tally-row"><span class="who">共 ${list.length} 筆報名</span><span></span></div></div>`
     + (ks.includes("金額") ? `<div class="tally"><h4>金額</h4>${row("合計", "NT$ "+money.toLocaleString("zh-TW"), "tally-sum")}</div>` : "");
 }
+/* ---------- 分組（例如尾牙分桌）：官方名單有「分組」欄就依組顯示；「桌別」欄是桌號標示（葷1、素1…） ---------- */
+const GKEY = "分組", TKEY = "桌別";
+const isSoloG = n => /個人/.test(n) || n==="未分組";
+function groupsOf(list){
+  if(!list.some(p=>String((p.extra||{})[GKEY]||"").trim())) return null;
+  const m = new Map();
+  list.forEach((p,i)=>{
+    const g = String((p.extra||{})[GKEY]||"").trim() || "未分組";
+    if(!m.has(g)) m.set(g, {name:g, tag:"", people:[], first:Infinity});
+    const o = m.get(g); o.people.push(p);
+    const t = String((p.extra||{})[TKEY]||"").trim(); if(t && !o.tag) o.tag = t;
+    o.first = Math.min(o.first, p.ri ?? 1e6+i);
+  });
+  const arr = [...m.values()];
+  arr.forEach(g=>g.people.sort((a,b)=>(a.ri??1e6)-(b.ri??1e6)));
+  return arr.sort((a,b)=>(isSoloG(a.name)-isSoloG(b.name)) || (a.first-b.first));
+}
+function groupBlock(list, full){
+  const gs = groupsOf(list); if(!gs) return "";
+  const who = p => `<span class="gm${isMeP(p)?" me":""}${p.confirmed===false?" pend":""}">${esc(full?p.name:shownName(p))}${p.division?`<small>〔${esc(p.division)}〕</small>`:""}${isSoloG((p.extra||{})[GKEY]||"未分組")&&(p.extra||{})[TKEY]?`<small>（${esc(p.extra[TKEY])}）</small>`:""}</span>`;
+  const nG = gs.filter(g=>!isSoloG(g.name)).length, nS = gs.filter(g=>isSoloG(g.name)).reduce((a,g)=>a+g.people.length,0);
+  return `<div class="pgroups">${gs.map(g=>`<div class="pg${g.people.some(isMeP)?" me":""}"><div class="pg-h"><span aria-hidden="true">${isSoloG(g.name)?"🙋":"🍽"}</span><b>${esc(g.name)}</b>${g.tag&&!isSoloG(g.name)?`<span class="pg-tag">${esc(g.tag)}</span>`:""}<span class="pg-n">${isSoloG(g.name)?"共 ":""}${g.people.length} 人</span></div><div class="pg-b">${g.people.map(who).join("、")}</div></div>`).join("")}
+    <div class="pg-sum">合計 ${list.length} 人｜${nG} 組${nS?`・個人報名 ${nS} 人`:""}</div></div>`;
+}
 function extraTally(list){
   const ks = xKeys(list); let out = headcountTally(list);
   for(const k of ks){
-    if(k==="人數" || k==="金額" || (k==="來賓" && ks.includes("人數"))) continue;
+    if(k==="人數" || k==="金額" || k===GKEY || k===TKEY || (k==="來賓" && ks.includes("人數"))) continue;
     const m = new Map(); let blank = 0;
     for(const p of list){ const v = String((p.extra||{})[k]||"").trim(); if(v) m.set(v,(m.get(v)||0)+1); else blank++; }
     if(!m.size || m.size>8) continue;
@@ -734,6 +758,7 @@ function courseAdminRow(c){
       ${ext?`<div class="ext" style="margin-bottom:4px">外部報名：<a href="${esc(c.signupUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.signupUrl)}</a></div>
         <div class="hint" style="margin-bottom:12px">${info?`官方名單 ${officialFor(c.id).length} 人，${fmtTime(info.importedAt)} 匯入`:"尚未匯入官方名單"}${nPend?` · <b style="color:var(--warn)">${nPend} 人自行回報、尚未在官方名單中找到</b>`:""}</div>`
         :`<div class="hint" style="margin-bottom:12px">本站報名暫停中 · ${info?`官方名單 ${officialFor(c.id).length} 人，${fmtTime(info.importedAt)} 匯入`:"尚未匯入官方名單"}</div>`}
+      ${groupsOf(r)?groupBlock(r, true):""}
       ${r.length||S.rowEdit?.cid===c.id?rosterTable(c, r):`<p class="who" style="margin:0">尚無人報名</p>`}
       <div class="actions" style="margin:6px 0 0"><button type="button" class="btn sm" data-act="row-add" data-id="${esc(c.id)}"${S.rowEdit?.cid===c.id?" disabled":""}>＋ 手動新增一筆</button></div>
       ${isMeal(c)?tallyHTML(officialFor(c.id), {meal:mealL(c), drink:drinkL(c)}):""}
