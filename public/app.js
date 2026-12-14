@@ -955,7 +955,8 @@ function splitLine(l){
   out.push(cur.trim()); return out;
 }
 function localParse(text){
-  const lines = text.replace(/^﻿/,"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  // 只去掉頭尾空白，不去 Tab：第一欄是空的（例如序號沒填）時，整列才不會往左位移
+  const lines = text.replace(/^﻿/,"").split(/\r?\n/).map(l=>l.replace(/^[ \u3000]+|[ \u3000\t]+$/g,"")).filter(l=>l.trim());
   if(!lines.length) return null;
   // 表頭去掉 Google 表單題號，例如「3.午餐」→「午餐」
   const head = splitLine(lines[0]).map(h=>h.replace(/^\s*\d+\s*[.、．:：)）]\s*/,"").trim());
@@ -1152,6 +1153,8 @@ document.addEventListener("click", async ev=>{
     const rows = localParse(S.impText);
     if(!rows){ $("#imp-err").textContent = S.impText.trim() ? "看不懂這份名單：請確認第一列是表頭，而且有「姓名」欄" : "請先貼上名單文字或上傳 CSV"; return; }
     S.impRows = cleanRows(rows);
+    // 分組名單（例如尾牙分桌）通常是貼整份最新版：預設「取代」，順序就照貼上的
+    if(rosterInfo(id) && S.impRows.some(n=>(n.extra||{})[GKEY])) S.impMode = "replace";
     if(!S.impRows.length){ S.impRows=null; $("#imp-err").textContent="沒有找到任何姓名"; return; }
     render();
   }
@@ -1185,6 +1188,16 @@ document.addEventListener("click", async ev=>{
         if(n.extra) o.extra = {...(o.extra||{}), ...n.extra};
         if(!o.division && n.division) o.division = n.division;
         if(!o.unit && n.unit) o.unit = n.unit;
+      }
+      // 有「分組」欄時依這次貼上的順序排列；這次沒貼到的舊資料排在最後
+      if(entries.some(n=>(n.extra||{})[GKEY])){
+        const hit = new Set(), ordered = [];
+        for(const [k, n] of entries.entries()){
+          let o = base.find(b=>!hit.has(b) && normName(b.name)===normName(n.name));
+          if(!o && cand[k] && (S.impSame||{})[k]!==false) o = base.find(b=>!hit.has(b) && normName(b.name)===normName(cand[k].name));
+          if(o){ hit.add(o); ordered.push(o); }
+        }
+        base.splice(0, base.length, ...ordered, ...base.filter(b=>!hit.has(b)));
       }
       entries = base.map(({mk,me,...r})=>r);
     }
