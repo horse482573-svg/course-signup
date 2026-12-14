@@ -81,7 +81,7 @@ body:not(.tab-admin){padding-bottom:116px}
 @media print{#t48Btn{display:none}}
 #t48{position:fixed;inset:0;z-index:230;background:var(--bg);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #t48[hidden]{display:none}
-#t48 .t-in{max-width:760px;margin:0 auto;padding:0 14px 40px}
+#t48 .t-in{max-width:760px;margin:0 auto;padding:0 14px calc(40px + env(safe-area-inset-bottom,0px))}
 #t48 .t-top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 0 8px;margin:0 -14px;padding-left:14px;padding-right:14px;border-bottom:1px solid var(--line)}
 #t48 .t-close{background:#DC2626;border:1px solid #DC2626;color:#fff;font-weight:700;border-radius:8px;padding:7px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
 #t48 .t-close:hover{background:#B91C1C}

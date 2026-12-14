@@ -328,9 +328,13 @@ td.aw{white-space:normal;min-width:11em;line-height:1.45}
 .nt-banner b{font-size:15px}.nt-banner small{color:var(--muted)}
 .nt-banner .nt-more{margin-left:auto;color:var(--accent);font-weight:600;white-space:nowrap}
 .nt-dot{position:absolute;top:8px;left:8px;width:9px;height:9px;border-radius:50%;background:#e5484d}
-#nt{position:fixed;inset:0;z-index:220;background:rgba(10,15,25,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#nt{position:fixed;inset:0;z-index:220;background:rgba(10,15,25,.55);display:flex;align-items:center;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+/* Android Chrome 底部工具列會蓋住 inset:0 的視窗：改用實際可見高度 */
+@supports (height:100dvh){#nt,#calv,#mycode,.lightbox,#bp,#fbDlg,#ss,#t48,#t48c,#t48p{bottom:auto!important;height:100dvh!important}}
 #nt[hidden]{display:none}
-.nt-card{background:var(--surface);color:var(--ink);border-radius:14px;width:min(560px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.nt-card{background:var(--surface);color:var(--ink);border-radius:14px;width:min(560px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.nt-head,.nt-foot{flex:none}
+.nt-body{min-height:0}
 .nt-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);font-size:17px}
 .nt-head small{color:var(--muted);font-size:13px}
 .nt-x{margin-left:auto;border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}

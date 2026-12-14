@@ -11,7 +11,7 @@ body:not(.tab-admin){padding-bottom:64px}
 @media print{#fbBtn{display:none}}
 #fbDlg{position:fixed;inset:0;z-index:240;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
 #fbDlg[hidden]{display:none}
-#fbDlg form{background:var(--surface,#fff);color:var(--ink,#111);border-radius:12px;padding:18px;width:min(440px,100%);max-height:92vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:12px}
+#fbDlg form{background:var(--surface,#fff);color:var(--ink,#111);border-radius:12px;padding:18px;width:min(440px,100%);max-height:92vh;max-height:92dvh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:12px}
 #fbDlg h3{margin:0;font-size:17px}
 #fbDlg .kinds{display:flex;flex-wrap:wrap;gap:6px 14px}
 #fbDlg label{font-size:14px;color:var(--ink)}
