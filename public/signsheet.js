@@ -123,9 +123,10 @@
     const kind = o.kind || (!signOn(c) ? "名單" : "簽到表");
     const dShort = dateShort(c);
     const sub = [c.time, c.location].filter(Boolean).join("　");
-    const pad = SS.blanks && !o.long ? 1 : 0;
+    // 每桌固定 10 格：不足 10 人補空格到 10；10 人以上就照實際人數，不再多加
+    const SEATS = 10, rowsOf = g => o.long ? g.people.length : Math.max(SEATS, g.people.length);
     const bands = []; for(let i=0;i<gs.length;i+=PER) bands.push(gs.slice(i, i+PER));
-    const hOf = b => 11 + Math.max(...b.map(g=>g.people.length)) * rowH + pad*rowH + 4;
+    const hOf = b => 11 + Math.max(...b.map(rowsOf)) * rowH + 4;
     const pages = []; let cur = [], used = 0;
     for(const b of bands){ const h = hOf(b); if(!o.long && cur.length && used + h > AREA){ pages.push(cur); cur = []; used = 0; } cur.push(b); used += h; }
     if(cur.length) pages.push(cur);
@@ -139,8 +140,8 @@
     };
     const html = pages.map((pg, pi)=>`<section class="ss-page${o.long?" long":""}">
         <div class="ss-head"><h1 data-suf="${esc(kind)}">${esc([headTitle(c, dShort), kind].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
-        <div class="ss-gwrap">${pg.map(b=>{ const rn = Math.max(...b.map(g=>g.people.length)) + pad;
-          return `<div class="ss-band">${b.map(g=>colHTML(g, SS.blanks&&!o.long ? rn : g.people.length)).join("")}${"<div></div>".repeat(PER-b.length)}</div>`; }).join("")}</div>
+        <div class="ss-gwrap">${pg.map(b=>{
+          return `<div class="ss-band">${b.map(g=>colHTML(g, rowsOf(g))).join("")}${"<div></div>".repeat(PER-b.length)}</div>`; }).join("")}</div>
         <div class="ss-foot"><span>共 ${n} 人・${gs.filter(g=>!isSoloG(g.name)).length} 組</span><span>${o.long?"":`第 ${pi+1} / ${pages.length} 頁`}</span></div>
       </section>`).join("");
     return {html, n, pages: pages.length, single:false};
