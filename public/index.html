@@ -273,7 +273,10 @@ label.check input{width:auto}
 .pg-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14.5px;color:var(--ink);margin-bottom:4px}
 .pg-tag{font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:#FEF3C7;color:#92400E}
 .pg-n{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
-.pg-b{font-size:14px;line-height:1.8;color:var(--ink)}
+.pg-b{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 12px;font-size:14px;line-height:1.8;color:var(--ink)}
+@media (max-width:760px){.pg-b{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:420px){.pg-b{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pg-b .gm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pg-b .gm small{color:var(--muted);font-size:12px}
 .pg-b .gm.me{font-weight:700;color:#1F1600;background:#FACC15;border-radius:4px;padding:0 4px}
 .pg-b .gm.pend{opacity:.6}
