@@ -499,7 +499,7 @@ function groupBlock(list, full){
   const gs = groupsOf(list); if(!gs) return "";
   const who = p => `<span class="gm${isMeP(p)?" me":""}${p.confirmed===false?" pend":""}">${esc(full||isMeP(p)?p.name:maskName(p.name))}${p.division?`<small>〔${esc(p.division)}〕</small>`:""}${isSoloG((p.extra||{})[GKEY]||"未分組")&&(p.extra||{})[TKEY]?`<small>（${esc(p.extra[TKEY])}）</small>`:""}</span>`;
   const nG = gs.filter(g=>!isSoloG(g.name)).length, nS = gs.filter(g=>isSoloG(g.name)).reduce((a,g)=>a+g.people.length,0);
-  return `<div class="pgroups">${gs.map(g=>`<div class="pg${g.people.some(isMeP)?" me":""}"><div class="pg-h"><span aria-hidden="true">${isSoloG(g.name)?"🙋":"🍽"}</span><b>${esc(g.name)}</b>${g.tag&&!isSoloG(g.name)?`<span class="pg-tag">${esc(g.tag)}</span>`:""}<span class="pg-n">${isSoloG(g.name)?"共 ":""}${g.people.length} 人</span></div><div class="pg-b">${g.people.map(who).join("")}</div></div>`).join("")}
+  return `<div class="pgroups">${gs.map(g=>`<div class="pg${g.people.some(isMeP)?" me":""}"><div class="pg-h"><span aria-hidden="true">${isSoloG(g.name)?"🙋":"🍽"}</span><b>${esc(g.name)}</b>${g.tag&&!isSoloG(g.name)?`<span class="pg-tag${/^素/.test(g.tag)?" veg":""}">${esc(g.tag)}</span>`:""}<span class="pg-n">${isSoloG(g.name)?"共 ":""}${g.people.length} 人</span></div><div class="pg-b">${g.people.map(who).join("")}</div></div>`).join("")}
     <div class="pg-sum">合計 ${list.length} 人｜${nG} 組${nS?`・個人報名 ${nS} 人`:""}</div></div>`;
 }
 function extraTally(list){
