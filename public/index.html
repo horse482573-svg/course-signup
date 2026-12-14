@@ -1,7 +1,9 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#f3f4f0">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>公司課程報名</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,12 +12,13 @@
 <style>
 /* Layout: a timetable — each course is a row with a date block on the left, details and seats on the right */
 :root{
-  --bg:#f3f5f7; --surface:#ffffff; --ink:#14212e; --muted:#5d6b78; --line:#dde3e9;
+  --bg:#f3f4f0; --surface:#fdfdfb; --ink:#14212e; --muted:#5d6b78; --line:#dde3e9;
   --accent:#0b6e65; --accent-ink:#ffffff; --accent-soft:#e1f1ee;
   --warn:#a35a00; --warn-soft:#fbefdc; --danger:#b42318; --danger-soft:#fbe7e5;
   --on-warn:#ffffff; --on-danger:#ffffff; --shadow:rgba(20,33,46,.28);
   --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  color-scheme:only light;  /* 手機設深色主題時，網頁仍維持淺色（也避免 Chrome 自動變暗） */
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f1720; --surface:#17222d; --ink:#e6edf3; --muted:#93a3b3; --line:#2a3846;
@@ -318,7 +321,7 @@ td.aw{white-space:normal;min-width:11em;line-height:1.45}
 .bg-res small{color:var(--muted);margin-left:4px}
 .bg-res tr.sum td{border-bottom:0;font-size:15.5px}
 .bg-ok{color:#1b7a43}.bg-bad{color:#c0392b}
-@media (prefers-color-scheme:dark){.bg-ok{color:#5fd08a}.bg-bad{color:#ff8a7a}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bg-ok{color:#5fd08a}:root:not([data-theme="light"]) .bg-bad{color:#ff8a7a}}
 .bg-trial input,.bg-buf input{width:5.5em!important}
 .bgbox section.bg-need{background:rgba(192,57,43,.06);border-radius:8px;padding:2px 10px 8px}
 .bgbox label.check.sm{font-size:13px;gap:5px;white-space:nowrap}
