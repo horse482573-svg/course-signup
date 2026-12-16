@@ -481,19 +481,23 @@ function headcountTally(list){
 /* ---------- 分組（例如尾牙分桌）：官方名單有「分組」欄就依組顯示；「桌別」欄是桌號標示（葷1、素1…） ---------- */
 const GKEY = "分組", TKEY = "桌別";
 const isSoloG = n => /個人/.test(n) || n==="未分組";
-function groupsOf(list){
-  if(!list.some(p=>String((p.extra||{})[GKEY]||"").trim())) return null;
+// key：依哪個欄位分組（預設「分組」欄；簽到表也可選交通方式等）。"x:名稱"＝匯入的其他欄位，meal／drink＝餐點、飲料
+const fieldOf = (p, key) => key==="meal" ? p.meal : key==="drink" ? p.drink : key.startsWith("x:") ? (p.extra||{})[key.slice(2)] : p[key];
+function groupsOf(list, key){
+  key = key || "x:"+GKEY;
+  const isG = key==="x:"+GKEY;
+  if(!list.some(p=>String(fieldOf(p, key)||"").trim())) return null;
   const m = new Map();
   list.forEach((p,i)=>{
-    const g = String((p.extra||{})[GKEY]||"").trim() || "未分組";
+    const g = String(fieldOf(p, key)||"").trim() || (isG ? "未分組" : "未填");
     if(!m.has(g)) m.set(g, {name:g, tag:"", people:[], first:Infinity});
     const o = m.get(g); o.people.push(p);
-    const t = String((p.extra||{})[TKEY]||"").trim(); if(t && !o.tag) o.tag = t;
-    o.first = Math.min(o.first, p.ri ?? 1e6+i);
+    const t = isG ? String((p.extra||{})[TKEY]||"").trim() : ""; if(t && !o.tag) o.tag = t;
+    o.first = Math.min(o.first, isG ? (p.ri ?? 1e6+i) : i);
   });
   const arr = [...m.values()];
-  arr.forEach(g=>g.people.sort((a,b)=>(a.ri??1e6)-(b.ri??1e6)));
-  return arr.sort((a,b)=>(isSoloG(a.name)-isSoloG(b.name)) || (a.first-b.first));
+  if(isG){ arr.forEach(g=>g.people.sort((a,b)=>(a.ri??1e6)-(b.ri??1e6))); return arr.sort((a,b)=>(isSoloG(a.name)-isSoloG(b.name)) || (a.first-b.first)); }
+  return arr.sort((a,b)=>((a.name==="未填")-(b.name==="未填")) || (b.people.length-a.people.length) || (a.first-b.first));
 }
 function groupBlock(list, full){
   const gs = groupsOf(list); if(!gs) return "";

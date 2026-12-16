@@ -117,14 +117,27 @@
   }
 
   /* ---------- 分組簽到表（名單有「分組」欄）：一組一個直欄，每排 4 組，放不下就換頁 ---------- */
-  function buildGroups(c, rows, o){
-    const gs = groupsOf(rows), n = rows.length, PER = 4, AREA = 236, rowH = 9;
+  // 簽到表分欄依據：SS.groupBy＝null 自動（有「分組」欄就用）、"none" 不分、其他＝欄位 key
+  const groupKey = rows => SS.groupBy==="none" ? "" : SS.groupBy || (groupsOf(rows) ? "x:"+GKEY : "");
+  function buildGroups(c, rows, o, key){
+    const isTable = key==="x:"+GKEY, MAXR = 24;
+    let gs = groupsOf(rows, key);
+    // 非分桌（例如交通方式）：一欄最多 24 人，人多就接下一欄（標「續」）；補空白列加在最後
+    if(!isTable){
+      const out = [];
+      for(const g of gs){
+        const ppl = g.people.concat(SS.blanks && !o.long ? [null, null] : []);
+        for(let i=0;i<ppl.length;i+=MAXR) out.push({ name: g.name + (i ? "（續）" : ""), tag:"", people: ppl.slice(i, i+MAXR), start: i, total: g.people.length });
+      }
+      gs = out;
+    }
+    const n = rows.length, PER = 4, AREA = 236, rowH = 9;
     const sg = signOn(c) && !o.long;
     const kind = o.kind || (!signOn(c) ? "名單" : "簽到表");
     const dShort = dateShort(c);
     const sub = [c.time, c.location].filter(Boolean).join("　");
     // 每桌固定 10 格：不足 10 人補空格到 10；10 人以上就照實際人數，不再多加
-    const SEATS = 10, rowsOf = g => o.long ? g.people.length : Math.max(SEATS, g.people.length);
+    const SEATS = 10, rowsOf = g => !isTable || o.long ? g.people.length : Math.max(SEATS, g.people.length);
     const bands = []; for(let i=0;i<gs.length;i+=PER) bands.push(gs.slice(i, i+PER));
     const hOf = b => 11 + Math.max(...b.map(rowsOf)) * rowH + 4;
     const pages = []; let cur = [], used = 0;
@@ -133,16 +146,16 @@
     const colHTML = (g, rowsN) => {
       let body = "";
       for(let j=0;j<rowsN;j++){ const p = g.people[j];
-        body += p ? `<tr style="height:${rowH}mm"><td class="n">${j+1}</td><td class="gnm">${esc(p.name)}${p.division?`<small>${esc(p.division)}</small>`:""}</td>${sg?"<td></td>":""}</tr>`
+        body += p ? `<tr style="height:${rowH}mm"><td class="n">${(g.start||0)+j+1}</td><td class="gnm">${esc(p.name)}${p.division?`<small>${esc(p.division)}</small>`:""}</td>${sg?"<td></td>":""}</tr>`
                   : `<tr style="height:${rowH}mm"><td class="n"></td><td></td>${sg?"<td></td>":""}</tr>`; }
       return `<table class="ss-tbl ss-gcol"><colgroup><col style="width:6mm"><col>${sg?'<col style="width:16mm">':""}</colgroup>
-        <thead><tr><th colspan="${sg?3:2}" class="gh">${esc(g.name)}${g.tag&&!isSoloG(g.name)?`（${esc(g.tag)}）`:""}<span>${g.people.length} 人</span></th></tr></thead><tbody>${body}</tbody></table>`;
+        <thead><tr><th colspan="${sg?3:2}" class="gh">${esc(g.name)}${g.tag&&!isSoloG(g.name)?`（${esc(g.tag)}）`:""}<span>${g.total ?? g.people.length} 人</span></th></tr></thead><tbody>${body}</tbody></table>`;
     };
     const html = pages.map((pg, pi)=>`<section class="ss-page${o.long?" long":""}">
         <div class="ss-head"><h1 data-suf="${esc(kind)}">${esc([headTitle(c, dShort), kind].filter(Boolean).join(" "))}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
         <div class="ss-gwrap">${pg.map(b=>{
           return `<div class="ss-band">${b.map(g=>colHTML(g, rowsOf(g))).join("")}${"<div></div>".repeat(PER-b.length)}</div>`; }).join("")}</div>
-        <div class="ss-foot"><span>共 ${n} 人・${gs.filter(g=>!isSoloG(g.name)).length} 組</span><span>${o.long?"":`第 ${pi+1} / ${pages.length} 頁`}</span></div>
+        <div class="ss-foot"><span>共 ${n} 人${isTable?`・${gs.filter(g=>!isSoloG(g.name)).length} 組`:""}</span><span>${o.long?"":`第 ${pi+1} / ${pages.length} 頁`}</span></div>
       </section>`).join("");
     return {html, n, pages: pages.length, single:false};
   }
@@ -150,7 +163,7 @@
   function build(c, o){
     o = o || {};
     const rows = o.rows || rowsFor(c), n = rows.length;
-    if(!o.cols && !o.rows && typeof groupsOf==="function" && groupsOf(rows)) return buildGroups(c, rows, o);
+    if(!o.cols && !o.rows && typeof groupsOf==="function"){ const k = groupKey(rows); if(k && groupsOf(rows, k)) return buildGroups(c, rows, o, k); }
     const cols = o.cols || (SS.cols || colsOf(c)).filter(x=>x.sign);
     // 欄寬：序號 8mm、簽名至少 24mm；放不下就改單欄
     const widths = cols.map(x=>widthOf(x, rows));
@@ -227,6 +240,13 @@
   const headTitle = (c, dShort) => String(docsOf(c).title||"").trim() || autoTitle(c, dShort);
   const dateShort = c => (!isAward(c) && c.date) ? (d=>`${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`)(new Date(c.date+"T00:00:00")) : "";
   const docsOf = c => SS.docs || (SS.docs = {...{sign:true, stats:false, names:true, skip:[], prizes:{}}, ...(c.sheetDocs||{})});
+  // 可以拿來分欄的欄位：分組＋選項不超過 12 種的欄位（交通方式、餐點…）
+  function groupOpts(c, rows){
+    const L = [];
+    if(rows.some(p=>String((p.extra||{})[GKEY]||"").trim())) L.push({ k:"x:"+GKEY, label:"分組（分桌）" });
+    for(const f of statFields(c, rows)) if(f.arr.length>=2 && f.k!=="x:"+TKEY) L.push({ k:f.k, label:f.label });
+    return L;
+  }
   function statFields(c, rows){
     const out = [];
     const add = (k, label, get) => {
@@ -371,6 +391,7 @@
         <span class="ss-docs">產出內容：<label><input type="checkbox" data-ss-doc="sign"${d.sign?" checked":""}> ${!signOn(c)?"名單":isAward(c)?(prizes.length>1?"簽收表（合併）":"簽收表"):"簽到表"}</label>${prizes.length>1?prizes.map(nm=>`<label><input type="checkbox" data-ss-prize="${esc(nm)}"${(d.prizes||{})[nm]?" checked":""}> ${esc(prizeLabel(nm))}簽收表</label>`).join(""):""}<label><input type="checkbox" data-ss-doc="stats"${d.stats?" checked":""}> 統計表</label></span>
         ${isAward(c)?`<label>排序 <select data-ss="sort"><option value="list"${SS.sort==="list"?" selected":""}>依排名</option><option value="div"${SS.sort==="div"?" selected":""}>依事業部筆畫</option></select></label>`:`<span class="who">依事業部筆畫排序</span>`}
         <label class="ss-title">標題 <input type="text" data-ss-title maxlength="80" value="${esc(d.title||"")}" placeholder="${esc(autoTitle(c, dateShort(c)))}" aria-label="表單標題（空白＝自動）"></label>${d.title?`<button type="button" class="btn sm link" data-ss-title-reset>恢復自動標題</button>`:""}
+        ${(()=>{ const rows = rowsFor(c), opts = groupOpts(c, rows), cur = groupKey(rows); return opts.length ? `<label>分欄 <select data-ss="groupBy"><option value="none"${!cur?" selected":""}>不分類</option>${opts.map(x=>`<option value="${esc(x.k)}"${cur===x.k?" selected":""}>依${esc(x.label)}</option>`).join("")}</select></label>` : ""; })()}
         <label><input type="checkbox" data-ss="blanks"${SS.blanks?" checked":""}> 補空白列（現場加簽）</label>
         ${isAward(c) && officialFor(c.id).some(p=>!String(p.award||"").trim())?`<label><input type="checkbox" data-ss="wonOnly"${SS.wonOnly?" checked":""}> 只列有領獎的人</label>`:""}
         ${hasUnit?`<label><input type="checkbox" data-ss="unitOnly"${SS.unitOnly?" checked":""}> 只列${esc(c.listUnit)}業務中心</label>`:""}
@@ -402,7 +423,7 @@
   function close(){ box.hidden = true; box.innerHTML = ""; document.body.classList.remove("ss-printing"); document.documentElement.style.overflow = ""; SS.id = null; }
 
   window.openSignSheet = function(id){
-    SS.id = id; SS.unitOnly = true; SS.docs = null; SS.cols = null; SS.panel = false; SS.dirty = false; SS.signLabel = null; SS.signOff = null;
+    SS.id = id; SS.groupBy = null; SS.unitOnly = true; SS.docs = null; SS.cols = null; SS.panel = false; SS.dirty = false; SS.signLabel = null; SS.signOff = null;
     box.hidden = false; document.documentElement.style.overflow = "hidden"; document.body.classList.add("ss-printing");
     draw(); box.scrollTop = 0;
   };
@@ -434,7 +455,7 @@
     if(t.dataset.col==="signon"){ SS.signOff = !t.checked; SS.dirty = true; draw(); return; }
     if(t.dataset.col==="sign" || t.dataset.col==="pub"){ SS.cols[+t.dataset.i][t.dataset.col] = t.checked; SS.dirty = true; draw(); return; }
     const k = t.dataset.ss; if(!k) return;
-    if(k==="sort") SS.sort = e.target.value; else SS[k] = e.target.checked;
+    if(k==="sort") SS.sort = e.target.value; else if(k==="groupBy") SS.groupBy = e.target.value; else SS[k] = e.target.checked;
     draw();
   });
   box.addEventListener("click", e=>{
