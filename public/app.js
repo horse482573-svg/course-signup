@@ -704,7 +704,7 @@ function adminView(){
         <button type="submit" class="btn primary" ${S.busy?"disabled":""}>${e==="new"?"發布課程":"儲存變更"}</button>
       </div>
     </form></section>`
-    : `<div class="actions" style="margin-bottom:16px"><button class="btn primary" data-act="new">＋ 新增課程</button><button class="btn primary" data-act="new-award">＋ 新增獎勵</button><button class="btn${S.trialOpen?" primary":""}" data-act="trial" aria-expanded="${!!S.trialOpen}">🧮 預算試算</button>${canAll()&&typeof t48Forecast==="function"?`<button class="btn${S.fcOpen?" primary":""}" data-t48="fc-toggle" aria-expanded="${!!S.fcOpen}">🎯 單位預測達成人數</button>`:""}${S.courses.length&&canAll()?`<button class="btn" data-act="csv-all">下載全部報名名單 CSV</button>`:""}</div>`;
+    : `<div class="actions" style="margin-bottom:16px"><button class="btn primary" data-act="new">＋ 新增課程</button><button class="btn primary" data-act="new-award">＋ 新增獎勵</button><button class="btn${S.trialOpen?" primary":""}" data-act="trial" aria-expanded="${!!S.trialOpen}">🧮 預算試算</button>${typeof openThanks==="function"?`<button class="btn" data-ty-open="">🏅 自製感謝狀</button>`:""}${canAll()&&typeof t48Forecast==="function"?`<button class="btn${S.fcOpen?" primary":""}" data-t48="fc-toggle" aria-expanded="${!!S.fcOpen}">🎯 單位預測達成人數</button>`:""}${S.courses.length&&canAll()?`<button class="btn" data-act="csv-all">下載全部報名名單 CSV</button>`:""}</div>`;
 
   const trial = !S.editing && S.trialOpen && typeof budgetSection==="function" ? `<div id="trialPanel">${budgetSection(trialCourse)}</div>` : "";
   const fc = !S.editing && S.fcOpen && canAll() && typeof t48Forecast==="function" ? t48Forecast() : "";
@@ -774,6 +774,7 @@ function courseAdminRow(c){
         <button class="btn" data-act="edit" data-id="${esc(c.id)}">編輯</button>
         <button class="btn" data-act="toggle" data-id="${esc(c.id)}">${c.status==="closed"?"重新開放報名":"截止報名"}</button>
         <button class="btn${S.budgetOpen===c.id?" primary":""}" data-act="budget" data-id="${esc(c.id)}" aria-expanded="${S.budgetOpen===c.id}">💰 預算</button>
+        ${typeof thanksSpeakers==="function"&&thanksSpeakers(c).length?`<button class="btn" data-ty-open="${esc(c.id)}">🏅 感謝狀</button>`:""}
         ${r.length?`<button class="btn" data-act="signsheet" data-id="${esc(c.id)}">簽到表</button><button class="btn" data-act="csv" data-id="${esc(c.id)}">下載名單 CSV</button>`:""}
         <button class="btn danger" data-act="del" data-id="${esc(c.id)}">刪除</button>
       </div>${del}

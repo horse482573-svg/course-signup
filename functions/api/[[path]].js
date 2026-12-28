@@ -427,6 +427,31 @@ export async function onRequest({ request, env, params }) {
         return J({ ok: true });
       }
 
+      // ---------- 感謝狀：上傳海報，用 Cloudflare Workers AI 讀出日期、專題、講師 ----------
+      case "admin/thanks/read": {
+        if (!who) return deny();
+        if (!env.AI) return J({ ok: false, error: "no_ai" }, 501);
+        const img = String(body.image || "");
+        if (!/^data:image\/(png|jpe?g|webp);base64,/.test(img) || img.length > 4000000) return J({ ok: false, error: "bad_input" }, 400);
+        const prompt = "這是一張公司內部課程或早會的海報。請讀出海報上的文字，只回傳一個 JSON（不要其他說明），格式：" +
+          '{"date":"YYYY-MM-DD 或 MM-DD（海報上的日期）","event":"活動類型，例如 早會、月例會、研習營、課程","topic":"演講或課程的主題名稱（完整，不含講師與日期）","speakers":[{"name":"講師姓名","division":"事業部（沒有就空字串）","title":"職稱（沒有就空字串）"}],"place":"地點","text":"海報上的全部文字，依閱讀順序"}' +
+          "。文字一律使用繁體中文，照海報原字，不要翻譯或改寫。";
+        const models = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-4-scout-17b-16e-instruct"];
+        const errs = [];
+        for (const m of models) {
+          try {
+            const r = await env.AI.run(m, { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 1200, temperature: 0.1 });
+            const out = typeof r === "string" ? r : (r && (r.response ?? r.choices?.[0]?.message?.content)) || "";
+            const text = typeof out === "string" ? out : JSON.stringify(out);
+            if (!text.trim()) { errs.push(m + ": empty"); continue; }
+            let data = null;
+            try { const mm = text.match(/\{[\s\S]*\}/); if (mm) data = JSON.parse(mm[0]); } catch (e) {}
+            return J({ ok: true, model: m, data, raw: text.slice(0, 4000) });
+          } catch (e) { errs.push(m + ": " + String(e && e.message || e).slice(0, 200)); }
+        }
+        return J({ ok: false, error: "ai_failed", detail: errs.join(" | ") }, 502);
+      }
+
       // ---------- organizer ----------
       case "admin/feedback/list": {
         if (!canAll(who)) return deny();
