@@ -15,7 +15,7 @@
       .map(c=>({c, open: c.status!=="closed" && !!c.signupUrl}));
   }
   // 早會與活動的類型（舊資料沒有類型：標題有「早會」→精彩早會，其餘→開心活動）
-  const KINDS = { morning:"精彩早會", fun:"開心活動", charity:"公益活動", notice:"公司公告" };
+  const KINDS = { morning:"精彩早會", fun:"開心活動", charity:"公益活動", annual:"年度大會", pro:"專業課程", notice:"公司公告" };
   const kindOf = x => KINDS[x.kind] ? x.kind : (/早會/.test(x.title||"") ? "morning" : "fun");
   const extraItems = n => ((n||data()).items||[]).filter(x=>!x.date || x.date>=today()).sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999")));
   function dutyWeeks(n){
@@ -31,7 +31,7 @@
     const rc = recentCourses(n), open = rc.filter(x=>x.open), soon = rc.filter(x=>!x.open), ex = extraItems(n), dw = dutyWeeks(n);
     const exLine = x => `<li><span class="nt-d">${esc(md(x.date))||"日期待定"}</span><span class="nt-t"><span class="nt-kind k-${kindOf(x)}">${KINDS[kindOf(x)]}</span>${esc(x.title)}${x.desc?`<small>${esc(x.desc)}</small>`:""}</span>${x.url?`<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">開啟 ↗</a>`:""}</li>`;
     const myDuty = dw.find(w=>w.now && (meIs(w.host)||meIs(w.sound)));
-    const line = x => `<li><span class="nt-d">${esc(md(x.c.date))||"日期待定"}</span><span class="nt-t">${esc(x.c.title)}</span>${x.open?`<button type="button" class="btn sm primary" data-nt="goto" data-id="${esc(x.c.id)}">前往報名</button>`:`<button type="button" class="btn sm" data-nt="goto" data-id="${esc(x.c.id)}">查看</button>`}</li>`;
+    const line = x => `<li><span class="nt-d">${esc(md(x.c.date))||"日期待定"}</span><span class="nt-t">${typeof tagChip==="function"?tagChip(x.c):""}${esc(x.c.title)}</span>${x.open?`<button type="button" class="btn sm primary" data-nt="goto" data-id="${esc(x.c.id)}">前往報名</button>`:`<button type="button" class="btn sm" data-nt="goto" data-id="${esc(x.c.id)}">查看</button>`}</li>`;
     const soonAll = [...soon.map(x=>({d:x.c.date, html:line(x)})), ...ex.map(x=>({d:x.date, html:exLine(x)}))]
       .sort((a,b)=>String(a.d||"9999").localeCompare(String(b.d||"9999")));
     return `${myDuty?`<p class="nt-me">⭐ 本週輪到你${meIs(myDuty.host)?"主持":"音控"}早會，辛苦了！</p>`:""}

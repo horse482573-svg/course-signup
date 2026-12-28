@@ -324,7 +324,7 @@ function shelfItem(c){
       ${state?`<span class="stamp stamp-${state}">${STAMP[state]}</span>`:(skipped?`<span class="stamp stamp-skip">不參加</span>`:"")}
       ${tag?`<span class="tag">${tag}</span>`:""}
     </button>
-    <div class="book-meta"><div class="bt">${esc(c.title)}</div><div class="bd">${when}</div>${(()=>{ const m=myMeal(c); return m&&(m.meal||m.drink)?`<div class="bd meal-line">我的餐點：${esc([m.meal,m.drink].filter(Boolean).join(" ＋ "))}</div>`:(isMeal(c)?`<div class="bd">附餐點</div>`:""); })()}</div>
+    <div class="book-meta">${tagChip(c)?`<div class="tag-row">${tagChip(c)}</div>`:""}<div class="bt">${esc(c.title)}</div><div class="bd">${when}</div>${(()=>{ const m=myMeal(c); return m&&(m.meal||m.drink)?`<div class="bd meal-line">我的餐點：${esc([m.meal,m.drink].filter(Boolean).join(" ＋ "))}</div>`:(isMeal(c)?`<div class="bd">附餐點</div>`:""); })()}</div>
     ${(()=>{ if(isAward(c)) return "";
       if(cap>0){ const pct=Math.min(100,Math.round(n/cap*100)), full=n>=cap;
         return `<div class="prog${full?" full":""}"><div class="prog-top"><span>已報名 <b>${n}</b> / ${cap} 人</span><span>${full?"額滿":"剩 "+(cap-n)+" 位"}</span></div><div class="prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${n}" aria-label="報名人數"><i style="width:${pct}%"></i></div></div>`; }
@@ -432,7 +432,7 @@ function courseCard(c){
   return `<article class="course${past?" past":""}" id="c-${esc(c.id)}">
     <div class="date">${d?`<span class="m">${d.getMonth()+1} 月</span><span class="d">${d.getDate()}</span><span class="w">週${WD[d.getDay()]}</span>`:`<span class="m">日期</span><span class="d">—</span><span class="w">待定</span>`}</div>
     <div class="body">
-      <div class="title-row"><h3>${esc(c.title)}</h3>${pills}</div>
+      ${tagChip(c)?`<div class="tag-row">${tagChip(c)}</div>`:""}<div class="title-row"><h3>${esc(c.title)}</h3>${pills}</div>
       <div class="meta">
         ${c.time?`<span>時間 <b>${esc(c.time)}</b></span>`:""}
         ${c.location?`<span>地點 <b>${esc(c.location)}</b></span>`:""}
@@ -483,6 +483,9 @@ const GKEY = "分組", TKEY = "桌別";
 const isSoloG = n => /個人/.test(n) || n==="未分組";
 // key：依哪個欄位分組（預設「分組」欄；簽到表也可選交通方式等）。"x:名稱"＝匯入的其他欄位，meal／drink＝餐點、飲料
 const fieldOf = (p, key) => key==="meal" ? p.meal : key==="drink" ? p.drink : key.startsWith("x:") ? (p.extra||{})[key.slice(2)] : p[key];
+/* ---------- 課程標籤（和公告同色）：要加新標籤就在這裡加一行，並在 index.html 加顏色 .nt-kind.k-代號 ---------- */
+const CTAGS = { morning:"精彩早會", fun:"開心活動", charity:"公益活動", annual:"年度大會", pro:"專業課程" };
+const tagChip = c => c && CTAGS[c.tag] ? `<span class="nt-kind k-${c.tag}">${CTAGS[c.tag]}</span>` : "";
 function groupsOf(list, key){
   key = key || "x:"+GKEY;
   const isG = key==="x:"+GKEY;
@@ -677,6 +680,7 @@ function adminView(){
     <form id="courseForm">
       <div class="grid">
         <label class="full">課程名稱 *<input id="f-title" required maxlength="80" value="${esc(c.title)}" placeholder="例如：Excel 樞紐分析實戰"></label>
+        <label>標籤<select id="f-tag"><option value="">不加標籤</option>${Object.entries(CTAGS).map(([k,l])=>`<option value="${k}"${c.tag===k?" selected":""}>${l}</option>`).join("")}</select></label>
         <label class="full">課程類型<select id="f-kind"><option value="general"${c.kind!=="meal"?" selected":""}>一般專班</option><option value="meal"${c.kind==="meal"?" selected":""}>有餐點的專班（名單可匯入早餐、飲料，同事看得到自己點的餐）</option></select></label>
         <label>餐點欄名稱（有餐點的專班）<input id="f-meal-l" maxlength="10" value="${esc(c.mealLabel)}" placeholder="早餐、午餐、便當…"></label>
         <label>第二欄名稱<input id="f-drink-l" maxlength="10" value="${esc(c.drinkLabel)}" placeholder="飲料、下午茶…"></label>
@@ -755,7 +759,7 @@ function courseAdminRow(c){
         <button class="btn danger" data-act="del-yes" data-id="${esc(c.id)}">確定刪除</button><button class="btn link" data-act="del-no">取消</button></div>` : "";
     return `<section class="panel">
       <div class="title-row" style="justify-content:space-between">
-        <div class="title-row"><h3 style="font-size:17px">${esc(c.title)}</h3>${c.status==="closed"?`<span class="pill closed">報名截止</span>`:""}</div>
+        <div class="title-row"><h3 style="font-size:17px">${tagChip(c)}${esc(c.title)}</h3>${c.status==="closed"?`<span class="pill closed">報名截止</span>`:""}</div>
         <span class="seats"><span>已報名 <span class="num">${r.length}</span>${cap?` / <span class="num">${cap}</span>`:""} 人</span></span>
       </div>
       <div class="meta" style="margin:4px 0">${esc(c.date||"日期待定")} ${esc(c.time||"")} ${c.location?"· "+esc(c.location):""}</div>
@@ -1048,7 +1052,7 @@ async function saveCourse(){
     let ok=false; try{ const u=new URL(signupUrl); ok = /^https?:$/.test(u.protocol) && u.hostname.includes("."); }catch(e){}
     if(!ok){ $("#formErr").textContent="報名連結看起來不是網址，請直接從瀏覽器網址列複製貼上"; $("#f-url").focus(); return; }
   }
-  const course = { title, signupUrl, kind:$("#f-kind").value, hot:$("#f-hot").checked, date:v("f-date"), time:v("f-time"), location:v("f-location"), instructor:v("f-instructor"),
+  const course = { title, signupUrl, kind:$("#f-kind").value, tag:($("#f-tag")||{}).value||"", hot:$("#f-hot").checked, date:v("f-date"), time:v("f-time"), location:v("f-location"), instructor:v("f-instructor"),
     capacity:Math.max(0, parseInt(v("f-capacity")||"0",10)||0), status:$("#f-status").value, summary:v("f-summary"),
     detail:$("#f-detail").value.trim(), poster:S.draft.poster||"", poster2:S.draft.poster2||"", payQr:S.draft.payQr||"", payNote:$("#f-paynote").value.trim(),
     listOnly:!!$("#f-listonly")?.checked, listUnit:($("#f-listunit")?.value||"").trim(), mealLabel:($("#f-meal-l")?.value||"").trim(), drinkLabel:($("#f-drink-l")?.value||"").trim() };
