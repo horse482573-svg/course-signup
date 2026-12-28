@@ -4,7 +4,7 @@ import json, sys, datetime as dt
 A=json.load(open(sys.argv[1])); days=A["days"]
 DIV=json.load(open(sys.argv[2])) if len(sys.argv)>2 else {}
 EXCLUDE={"陳櫻燕","蘇宜君","陳卜瑄","陳映潔","葉銘巖"}                      # 行政人員，不記入
-HOL={"2026-10-09","2026-10-23","2026-10-26"}    # 放假日：全員算出席，不算天數、週三不送
+HOL={"2026-10-09","2026-10-23","2026-10-26","2026-12-25"}    # 放假日：全員算出席，不算天數、週三不送
 GONG={"2026-10-16":set("方嘉猷 陳彥伯 毛志仁 吳思賢 吳滿 翁淑卿 朱玉琴 丁成義 周啓玲 李依萱 莊人豪 姚採蓮 湛茂瑜 施秀珍 黃昱樺 徐嫚娸 簡素能".split()),
       "2026-10-28":set("鄭志弘 簡素能 朱玉琴 施秀珍 曾銀芝 湛茂瑜".split())}
 START=dt.date(2026,10,5); STAR_REF="湛翰揚"
@@ -28,7 +28,9 @@ while d<=last:
     d+=dt.timedelta(7)
 months={}
 for x in sched: months.setdefault(x.month,[]).append(x)
-done_months=[m for m,xs in months.items() if xs[-1].month==m and (dt.date(2026,m%12+1,1)-dt.timedelta(1)) <= last+dt.timedelta(2)]
+import calendar
+# 月底（12 月不能用 m%12+1 算，會跑回同年 1 月）
+done_months=[m for m,xs in months.items() if xs[-1].month==m and dt.date(xs[-1].year,m,calendar.monthrange(xs[-1].year,m)[1]) <= last+dt.timedelta(2)]
 # 每月結算：週獎勵算在「該週週一」的月份；已過的月份標「已頒」，獎品字樣放在「：」後面，簽收表只算本月
 CUR=last.month
 def month_award(n,m):
