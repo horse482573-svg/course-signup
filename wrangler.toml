@@ -6,3 +6,7 @@ compatibility_date = "2025-09-01"
 binding = "DB"
 database_name = "course-signup"
 database_id = "961ce4c0-5d82-4eee-9297-ba9d4ffbb8ea"
+
+# Workers AI（自製感謝狀「上傳海報辨識」用）
+[ai]
+binding = "AI"
